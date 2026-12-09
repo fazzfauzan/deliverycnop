@@ -24,7 +24,7 @@
 @endphp
 <body class="min-h-screen bg-[#f4f6f9] text-slate-800">
     <div class="flex min-h-screen w-full">
-        {{-- Sidebar Kiri (Hanya satu blok menu di atas, penuh sampai bawah) --}}
+        {{-- Sidebar Kiri --}}
         <aside id="sidebar" class="fixed inset-y-0 left-0 z-30 flex w-[180px] shrink-0 flex-col bg-[#0f213a] text-slate-300 transition-transform duration-200 lg:static lg:translate-x-0 -translate-x-full">
             <div class="flex h-14 items-center px-4 border-b border-white/10">
                 <a href="{{ route('dashboard') }}" class="text-lg font-bold tracking-tight text-white">
@@ -119,7 +119,7 @@
                     </h2>
                 </div>
 
-                {{-- 4 Kartu KPI (Klik untuk menampilkan data All Order di tabel) --}}
+                {{-- 4 Kartu KPI --}}
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <button
                         type="button"
@@ -174,7 +174,7 @@
                     </button>
                 </div>
 
-                {{-- Tabel Utama (Menampilkan informasi awal sampai kartu diklik) --}}
+                {{-- Tabel Utama --}}
                 <section id="section-priority" class="rounded-lg border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
                     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <h3 id="priority-table-title" class="text-sm font-bold text-slate-800">Detail Data</h3>
@@ -273,12 +273,22 @@
                     <div class="overflow-x-auto">
                         <table class="w-full border-collapse text-left text-xs">
                             <thead>
-                                <tr class="border-y border-slate-200 bg-slate-50/70 font-semibold text-slate-700">
-                                    <th class="px-3 py-2.5">Tanggal On Air</th>
-                                    <th class="px-3 py-2.5">Site ID</th>
-                                    <th class="px-3 py-2.5">NIM</th>
-                                    <th class="px-3 py-2.5">Site Name</th>
-                                    <th class="px-3 py-2.5">Program</th>
+                                <tr id="site-thead-row" class="border-y border-slate-200 bg-slate-50/70 font-semibold text-slate-700">
+                                    <th data-sort-key="tanggal" class="site-sort-th cursor-pointer select-none px-3 py-2.5 hover:bg-slate-100">
+                                        Tanggal On Air <span class="sort-indicator ml-1 text-[10px] text-slate-400">⇅</span>
+                                    </th>
+                                    <th data-sort-key="siteId" class="site-sort-th cursor-pointer select-none px-3 py-2.5 hover:bg-slate-100">
+                                        Site ID <span class="sort-indicator ml-1 text-[10px] text-slate-400">⇅</span>
+                                    </th>
+                                    <th data-sort-key="nim" class="site-sort-th cursor-pointer select-none px-3 py-2.5 hover:bg-slate-100">
+                                        NIM <span class="sort-indicator ml-1 text-[10px] text-slate-400">⇅</span>
+                                    </th>
+                                    <th data-sort-key="siteName" class="site-sort-th cursor-pointer select-none px-3 py-2.5 hover:bg-slate-100">
+                                        Site Name <span class="sort-indicator ml-1 text-[10px] text-slate-400">⇅</span>
+                                    </th>
+                                    <th data-sort-key="program" class="site-sort-th cursor-pointer select-none px-3 py-2.5 hover:bg-slate-100">
+                                        Program <span class="sort-indicator ml-1 text-[10px] text-slate-400">⇅</span>
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody id="site-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
@@ -324,16 +334,30 @@
             });
         });
 
+        // Helper pembanding natural (A-Z / Z-A dan angka)
+        function compareValues(valA, valB, dir = 'asc') {
+            const a = String(valA ?? '').trim();
+            const b = String(valB ?? '').trim();
+
+            if (a === '-' && b !== '-') return 1;
+            if (b === '-' && a !== '-') return -1;
+
+            const result = a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' });
+            return dir === 'asc' ? result : -result;
+        }
+
         // Data Tabel Utama (dari Google Sheet All Order)
         const sheetDetails = {{ Illuminate\Support\Js::from($details ?? ['total' => [], 'open' => [], 'issue' => [], 'confirmation' => []]) }};
         const sheetLabels = {{ Illuminate\Support\Js::from($column_labels ?? [
             'b' => 'B', 'd' => 'D', 'f' => 'F', 'h' => 'H', 'i' => 'I',
-            'm' => 'M', 'n' => 'N', 'au' => 'AU', 'av' => 'AV', 'ax' => 'AX', 'az' => 'AZ',
+            'm' => 'M', 'n' => 'N', 'o' => 'O', 'au' => 'AU', 'av' => 'AV', 'ax' => 'AX', 'az' => 'AZ',
         ]) }};
 
         let activeMode = null; // null sebelum kartu diklik | 'total' | 'open' | 'issue' | 'confirmation'
         let selectedAz = '';
         let priorityPage = 1;
+        let prioritySortKey = null;
+        let prioritySortDir = 'asc'; // 'asc' | 'desc'
 
         const priorityTitle = document.getElementById('priority-table-title');
         const resetPriorityBtn = document.getElementById('reset-priority-btn');
@@ -361,6 +385,7 @@
                 i:  item.i  ?? '-',
                 m:  item.m  ?? '-',
                 n:  item.n  ?? '-',
+                o:  item.o  ?? '-',
                 au: item.au ?? '-',
                 av: item.av ?? '-',
                 ax: item.ax ?? '-',
@@ -405,22 +430,59 @@
                 priorityTheadRow.innerHTML = `
                     <th class="px-3 py-2.5 whitespace-nowrap">Informasi</th>
                 `;
-            } else {
-                priorityTheadRow.innerHTML = `
-                    <th class="px-3 py-2.5 whitespace-nowrap">No</th>
-                    <th class="px-3 py-2.5 whitespace-nowrap">${sheetLabels.b ?? 'B'}</th>
-                    <th class="px-3 py-2.5 whitespace-nowrap">${sheetLabels.d ?? 'D'}</th>
-                    <th class="px-3 py-2.5 whitespace-nowrap">${sheetLabels.f ?? 'F'}</th>
-                    <th class="px-3 py-2.5 whitespace-nowrap">${sheetLabels.h ?? 'H'}</th>
-                    <th class="px-3 py-2.5 whitespace-nowrap">${sheetLabels.i ?? 'I'}</th>
-                    <th class="px-3 py-2.5 whitespace-nowrap">${sheetLabels.m ?? 'M'}</th>
-                    <th class="px-3 py-2.5 whitespace-nowrap">${sheetLabels.n ?? 'N'}</th>
-                    <th class="px-3 py-2.5 whitespace-nowrap">${sheetLabels.au ?? 'AU'}</th>
-                    <th class="px-3 py-2.5 whitespace-nowrap">${sheetLabels.av ?? 'AV'}</th>
-                    <th class="px-3 py-2.5 whitespace-nowrap">${sheetLabels.ax ?? 'AX'}</th>
-                    <th class="px-3 py-2.5 whitespace-nowrap">${sheetLabels.az ?? 'AZ'}</th>
-                `;
+                return;
             }
+
+            const columns = [
+                { key: 'no', label: 'No' },
+                { key: 'b',  label: sheetLabels.b  ?? 'B' },
+                { key: 'd',  label: sheetLabels.d  ?? 'D' },
+                { key: 'f',  label: sheetLabels.f  ?? 'F' },
+                { key: 'h',  label: sheetLabels.h  ?? 'H' },
+                { key: 'i',  label: sheetLabels.i  ?? 'I' },
+                { key: 'm',  label: sheetLabels.m  ?? 'M' },
+                { key: 'n',  label: sheetLabels.n  ?? 'N' },
+                { key: 'o',  label: sheetLabels.o  ?? 'O' },
+                { key: 'au', label: sheetLabels.au ?? 'AU' },
+                { key: 'av', label: sheetLabels.av ?? 'AV' },
+                { key: 'ax', label: sheetLabels.ax ?? 'AX' },
+                { key: 'az', label: sheetLabels.az ?? 'AZ' },
+            ];
+
+            priorityTheadRow.innerHTML = columns.map((col) => {
+                const isSorted = prioritySortKey === col.key;
+                const icon = isSorted
+                    ? (prioritySortDir === 'asc' ? '▲' : '▼')
+                    : '⇅';
+                const iconColor = isSorted ? 'text-[#0d6efd]' : 'text-slate-400';
+
+                return `
+                    <th
+                        data-sort-key="${col.key}"
+                        title="Klik untuk urutkan ${col.label}"
+                        class="priority-sort-th cursor-pointer select-none px-3 py-2.5 whitespace-nowrap transition hover:bg-slate-100"
+                    >
+                        <span class="inline-flex items-center gap-1">
+                            <span>${col.label}</span>
+                            <span class="text-[10px] ${iconColor}">${icon}</span>
+                        </span>
+                    </th>
+                `;
+            }).join('');
+
+            priorityTheadRow.querySelectorAll('.priority-sort-th').forEach((th) => {
+                th.addEventListener('click', () => {
+                    const key = th.dataset.sortKey;
+                    if (prioritySortKey === key) {
+                        prioritySortDir = prioritySortDir === 'asc' ? 'desc' : 'asc';
+                    } else {
+                        prioritySortKey = key;
+                        prioritySortDir = 'asc';
+                    }
+                    priorityPage = 1;
+                    renderPriorityTable();
+                });
+            });
         }
 
         function renderPriorityTable() {
@@ -443,11 +505,17 @@
             const perPage = parseInt(priorityEntries.value, 10);
             const rows = getRawModeRows();
 
-            const filtered = rows.filter((r) => {
+            let filtered = rows.filter((r) => {
                 const matchAz = !selectedAz || String(r.az ?? '').trim() === selectedAz;
                 const matchSearch = !q || Object.values(r).some((v) => String(v).toLowerCase().includes(q));
                 return matchAz && matchSearch;
             });
+
+            if (prioritySortKey) {
+                filtered = [...filtered].sort((a, b) =>
+                    compareValues(a[prioritySortKey], b[prioritySortKey], prioritySortDir)
+                );
+            }
 
             const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
             if (priorityPage > totalPages) priorityPage = totalPages;
@@ -466,13 +534,14 @@
                         <td class="px-3 py-2 whitespace-nowrap">${r.i}</td>
                         <td class="px-3 py-2 whitespace-nowrap">${r.m}</td>
                         <td class="px-3 py-2 whitespace-nowrap">${r.n}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">${r.o}</td>
                         <td class="px-3 py-2 whitespace-nowrap">${r.au}</td>
                         <td class="px-3 py-2 whitespace-nowrap">${r.av}</td>
                         <td class="px-3 py-2 whitespace-nowrap">${r.ax}</td>
                         <td class="px-3 py-2 whitespace-nowrap font-medium text-slate-800">${r.az}</td>
                     </tr>
                 `).join('')
-                : `<tr><td colspan="12" class="px-3 py-4 text-center text-slate-400">Tidak ada data</td></tr>`;
+                : `<tr><td colspan="13" class="px-3 py-4 text-center text-slate-400">Tidak ada data</td></tr>`;
 
             const from = filtered.length === 0 ? 0 : start + 1;
             const to = Math.min(start + perPage, filtered.length);
@@ -509,6 +578,8 @@
             card.addEventListener('click', () => {
                 activeMode = card.dataset.cardFilter;
                 selectedAz = '';
+                prioritySortKey = null;
+                prioritySortDir = 'asc';
                 priorityPage = 1;
                 prioritySearch.value = '';
                 priorityTitle.textContent = card.dataset.cardTitle || 'Data All Order';
@@ -525,6 +596,8 @@
         resetPriorityBtn?.addEventListener('click', () => {
             activeMode = null;
             selectedAz = '';
+            prioritySortKey = null;
+            prioritySortDir = 'asc';
             priorityPage = 1;
             prioritySearch.value = '';
             priorityTitle.textContent = 'Detail Data';
@@ -560,18 +633,57 @@
         ];
 
         let sitePage = 1;
+        let siteSortKey = null;
+        let siteSortDir = 'asc';
+
         const siteTbody = document.getElementById('site-tbody');
         const siteSearch = document.getElementById('site-search');
         const siteEntries = document.getElementById('site-entries');
         const siteInfo = document.getElementById('site-info');
         const sitePagination = document.getElementById('site-pagination');
 
+        function updateSiteSortIndicators() {
+            document.querySelectorAll('.site-sort-th').forEach((th) => {
+                const indicator = th.querySelector('.sort-indicator');
+                if (!indicator) return;
+                if (th.dataset.sortKey === siteSortKey) {
+                    indicator.textContent = siteSortDir === 'asc' ? '▲' : '▼';
+                    indicator.className = 'sort-indicator ml-1 text-[10px] text-[#0d6efd]';
+                } else {
+                    indicator.textContent = '⇅';
+                    indicator.className = 'sort-indicator ml-1 text-[10px] text-slate-400';
+                }
+            });
+        }
+
+        document.querySelectorAll('.site-sort-th').forEach((th) => {
+            th.addEventListener('click', () => {
+                const key = th.dataset.sortKey;
+                if (siteSortKey === key) {
+                    siteSortDir = siteSortDir === 'asc' ? 'desc' : 'asc';
+                } else {
+                    siteSortKey = key;
+                    siteSortDir = 'asc';
+                }
+                sitePage = 1;
+                renderSiteTable();
+            });
+        });
+
         function renderSiteTable() {
+            updateSiteSortIndicators();
             const q = siteSearch.value.trim().toLowerCase();
             const perPage = parseInt(siteEntries.value, 10);
-            const filtered = siteRows.filter((r) =>
+            let filtered = siteRows.filter((r) =>
                 Object.values(r).some((v) => String(v).toLowerCase().includes(q))
             );
+
+            if (siteSortKey) {
+                filtered = [...filtered].sort((a, b) =>
+                    compareValues(a[siteSortKey], b[siteSortKey], siteSortDir)
+                );
+            }
+
             const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
             if (sitePage > totalPages) sitePage = totalPages;
 
