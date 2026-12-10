@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -27,8 +28,8 @@ Route::middleware('sheet.auth')->group(function () {
         $dashboardData = Cache::remember("sheet_dashboard_data_{$loker}", 60, function () use ($url, $loker) {
             $defaultLabels = [
                 'b' => 'B', 'd' => 'D', 'f' => 'F', 'h' => 'H', 'i' => 'I',
-                'm' => 'M', 'n' => 'N', 'au' => 'AU', 'av' => 'AV', 'ax' => 'AX',
-                'az' => 'AZ',
+                'm' => 'M', 'n' => 'N', 'o' => 'O', 'y' => 'Y', 'au' => 'AU',
+                'av' => 'AV', 'ax' => 'AX', 'az' => 'AZ',
             ];
 
             $default = [
@@ -37,32 +38,46 @@ Route::middleware('sheet.auth')->group(function () {
                     'open_task'    => 0,
                     'issue'        => 0,
                     'confirmation' => 0,
+                    'other'        => 0,
                 ],
                 'details' => [
                     'total'        => [],
                     'open'         => [],
                     'issue'        => [],
                     'confirmation' => [],
+                    'other'        => [],
                 ],
-                'column_labels' => $defaultLabels,
+                'column_labels'          => $defaultLabels,
+                'sebaran_responsibility' => [],
+                'sebaran_y'              => [],
             ];
 
             if (! $url) {
+                Log::warning('Google Sheet dashboard_url kosong.');
                 return $default;
             }
 
             try {
-                $response = Http::timeout(25)->get($url, [
-                    'loker' => $loker,
-                ]);
+                $response = Http::withoutVerifying()
+                    ->timeout(30)
+                    ->get($url, [
+                        'loker' => $loker,
+                    ]);
 
                 if (! $response->successful()) {
+                    Log::error('Google Sheet HTTP gagal', [
+                        'status' => $response->status(),
+                        'body'   => $response->body(),
+                    ]);
                     return $default;
                 }
 
                 $json = $response->json();
 
-                if (! ($json['success'] ?? false)) {
+                if (! is_array($json) || ! ($json['success'] ?? false)) {
+                    Log::error('Google Sheet JSON tidak valid / success false', [
+                        'body' => $response->body(),
+                    ]);
                     return $default;
                 }
 
@@ -71,6 +86,7 @@ Route::middleware('sheet.auth')->group(function () {
                     'open'         => is_array($json['details']['open'] ?? null) ? $json['details']['open'] : [],
                     'issue'        => is_array($json['details']['issue'] ?? null) ? $json['details']['issue'] : [],
                     'confirmation' => is_array($json['details']['confirmation'] ?? null) ? $json['details']['confirmation'] : [],
+                    'other'        => is_array($json['details']['other'] ?? null) ? $json['details']['other'] : [],
                 ];
 
                 $summary = [
@@ -78,6 +94,7 @@ Route::middleware('sheet.auth')->group(function () {
                     'open_task'    => (int) ($json['summary']['open_task'] ?? count($details['open'])),
                     'issue'        => (int) ($json['summary']['issue'] ?? count($details['issue'])),
                     'confirmation' => (int) ($json['summary']['confirmation'] ?? count($details['confirmation'])),
+                    'other'        => (int) ($json['summary']['other'] ?? count($details['other'])),
                 ];
 
                 $labels = array_merge(
@@ -85,21 +102,34 @@ Route::middleware('sheet.auth')->group(function () {
                     is_array($json['column_labels'] ?? null) ? $json['column_labels'] : []
                 );
 
+                $sebaranResponsibility = is_array($json['sebaran_responsibility'] ?? null)
+                    ? $json['sebaran_responsibility']
+                    : [];
+
+                $sebaranY = is_array($json['sebaran_y'] ?? null)
+                    ? $json['sebaran_y']
+                    : [];
+
                 return [
-                    'summary'       => $summary,
-                    'details'       => $details,
-                    'column_labels' => $labels,
+                    'summary'                => $summary,
+                    'details'                => $details,
+                    'column_labels'          => $labels,
+                    'sebaran_responsibility' => $sebaranResponsibility,
+                    'sebaran_y'              => $sebaranY,
                 ];
             } catch (\Throwable $e) {
+                Log::error('Google Sheet Exception: ' . $e->getMessage());
                 return $default;
             }
         });
 
         return view('dashboard', [
-            'user'          => $user,
-            'summary'       => $dashboardData['summary'],
-            'details'       => $dashboardData['details'],
-            'column_labels' => $dashboardData['column_labels'],
+            'user'                   => $user,
+            'summary'                => $dashboardData['summary'],
+            'details'                => $dashboardData['details'],
+            'column_labels'          => $dashboardData['column_labels'],
+            'sebaran_responsibility' => $dashboardData['sebaran_responsibility'],
+            'sebaran_y'              => $dashboardData['sebaran_y'],
         ]);
     })->name('dashboard');
 

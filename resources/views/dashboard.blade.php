@@ -21,6 +21,14 @@
     $displayName = strtoupper($sheetUser['name'] ?? ($sheetUser['username'] ?? 'USER'));
     $subunit = strtoupper($sheetUser['subunit'] ?? 'MBB');
     $loker = strtoupper($sheetUser['loker'] ?? 'AREA');
+    $sebaranYCollection = collect($sebaran_y ?? []);
+    $totalSebaranY = (int) $sebaranYCollection->sum('count');
+
+    $filteredSebaran = collect($sebaran_responsibility ?? [])
+        ->filter(fn ($row) => strtoupper(trim((string) ($row['label'] ?? ''))) !== 'OA')
+        ->values();
+    $totalSebaran = (int) $filteredSebaran->sum('count');
+    $pembagiSebaran = max(1, $totalSebaran);
 @endphp
 <body class="min-h-screen bg-[#f4f6f9] text-slate-800">
     <div class="flex min-h-screen w-full">
@@ -178,6 +186,13 @@
                 <section id="section-priority" class="rounded-lg border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
                     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <h3 id="priority-table-title" class="text-sm font-bold text-slate-800">Detail Data</h3>
+                        <button
+                            id="reset-priority-btn"
+                            type="button"
+                            class="hidden rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                        >
+                            Reset Tampilan
+                        </button>
                     </div>
 
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
@@ -192,13 +207,13 @@
                             </div>
 
                             <div class="flex items-center gap-1.5">
-                                <label id="az-filter-label" for="priority-az-filter">Filter AZ:</label>
+                                <label id="az-filter-label" for="priority-az-filter">Responsibility:</label>
                                 <select
                                     id="priority-az-filter"
                                     disabled
                                     class="rounded border border-slate-300 bg-white px-2 py-1 text-xs focus:border-[#0d6efd] focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
                                 >
-                                    <option value="">Semua AZ</option>
+                                    <option value="">Semua Responsibility</option>
                                 </select>
                             </div>
                         </div>
@@ -230,19 +245,53 @@
                     </div>
                 </section>
 
-                {{-- Charts: Task Open by Program & Task Open by Regional --}}
-                <section id="section-charts" class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <div class="rounded-lg border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
-                        <h3 class="mb-3 text-sm font-bold text-slate-800">Task Open by Program</h3>
-                        <div class="mx-auto h-[260px] max-w-[340px]">
-                            <canvas id="programDonutChart"></canvas>
+                {{-- Charts: Sebaran Responsibility & Sebaran Region (Kolom Y / District) --}}
+                <section id="section-charts" class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                    {{-- Grafik Donat Sebaran Responsibility --}}
+                    <div class="lg:col-span-6 rounded-lg border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-800">
+                                    Sebaran {{ $column_labels['az'] ?? 'Responsibility' }} ({{ $loker }})
+                                </h3>
+                                <p class="text-[11px] text-slate-400">
+                                    Responsibility Order NY On Air
+                                </p>
+                            </div>
+                            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                                Total: {{ $totalSebaran }}
+                            </span>
+                        </div>
+
+                        <div class="mx-auto flex h-[270px] max-w-[360px] items-center justify-center">
+                            <canvas id="sebaranDonutChart"></canvas>
+                            <p id="sebaranEmptyMsg" class="hidden text-xs text-slate-400">
+                                Tidak ada data sebaran responsibility.
+                            </p>
                         </div>
                     </div>
 
-                    <div class="rounded-lg border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
-                        <h3 class="mb-3 text-sm font-bold text-slate-800">Task Open by Regional</h3>
-                        <div class="h-[260px] w-full">
-                            <canvas id="regionalBarChart"></canvas>
+                    {{-- Diagram Batang Sebaran Kolom Y (District) --}}
+                    <div class="lg:col-span-6 rounded-lg border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-800">
+                                    Sebaran Region ({{ $loker }})
+                                </h3>
+                                <p class="text-[11px] text-slate-400">
+                                    Sebaran Order NY On Air District
+                                </p>
+                            </div>
+                            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                                Total: {{ $totalSebaranY }}
+                            </span>
+                        </div>
+
+                        <div class="flex h-[270px] w-full items-center justify-center">
+                            <canvas id="sebaranYBarChart"></canvas>
+                            <p id="sebaranYEmptyMsg" class="hidden text-xs text-slate-400">
+                                Tidak ada data sebaran {{ $column_labels['y'] ?? 'kolom Y' }}.
+                            </p>
                         </div>
                     </div>
                 </section>
@@ -346,15 +395,23 @@
             return dir === 'asc' ? result : -result;
         }
 
-        // Data Tabel Utama (dari Google Sheet All Order)
-        const sheetDetails = {{ Illuminate\Support\Js::from($details ?? ['total' => [], 'open' => [], 'issue' => [], 'confirmation' => []]) }};
+        // Data Tabel Utama & Sebaran Responsibility (dari Google Sheet All Order)
+        const sheetDetails = {{ Illuminate\Support\Js::from($details ?? ['total' => [], 'open' => [], 'issue' => [], 'confirmation' => [], 'other' => []]) }};
         const sheetLabels = {{ Illuminate\Support\Js::from($column_labels ?? [
             'b' => 'B', 'd' => 'D', 'f' => 'F', 'h' => 'H', 'i' => 'I',
-            'm' => 'M', 'n' => 'N', 'o' => 'O', 'au' => 'AU', 'av' => 'AV', 'ax' => 'AX', 'az' => 'AZ',
+            'm' => 'M', 'n' => 'N', 'o' => 'O', 'y' => 'Y', 'au' => 'AU', 'av' => 'AV', 'ax' => 'AX', 'az' => 'AZ',
         ]) }};
+        const rawSebaran = {{ Illuminate\Support\Js::from($sebaran_responsibility ?? []) }};
+        const sebaranResponsibility = (Array.isArray(rawSebaran) ? rawSebaran : []).filter(
+            (item) => String(item.label ?? '').trim().toUpperCase() !== 'OA'
+        );
+        const rawSebaranY = {{ Illuminate\Support\Js::from($sebaran_y ?? []) }};
+        const sebaranYData = Array.isArray(rawSebaranY) ? rawSebaranY : [];
 
-        let activeMode = null; // null sebelum kartu diklik | 'total' | 'open' | 'issue' | 'confirmation'
+        let activeMode = null; // null sebelum kartu diklik | 'total' | 'open' | 'issue' | 'confirmation' | 'other'
         let selectedAz = '';
+        let selectedDistrict = '';
+        let excludeOa = false;
         let priorityPage = 1;
         let prioritySortKey = null;
         let prioritySortDir = 'asc'; // 'asc' | 'desc'
@@ -386,6 +443,7 @@
                 m:  item.m  ?? '-',
                 n:  item.n  ?? '-',
                 o:  item.o  ?? '-',
+                y:  item.y  ?? '-',
                 au: item.au ?? '-',
                 av: item.av ?? '-',
                 ax: item.ax ?? '-',
@@ -394,7 +452,8 @@
         }
 
         function populateAzFilterOptions() {
-            azFilterLabel.textContent = 'Responsibility:';
+            if (!azFilterLabel || !priorityAzFilter) return;
+            azFilterLabel.textContent = `${sheetLabels.az ?? 'Responsibility'}:`;
 
             if (!activeMode) {
                 priorityAzFilter.disabled = true;
@@ -403,7 +462,12 @@
                 return;
             }
 
-            const rows = getRawModeRows();
+            const rows = getRawModeRows().filter((r) => {
+                const matchDistrict = !selectedDistrict || String(r.y ?? '').trim().toUpperCase() === selectedDistrict.toUpperCase();
+                const matchOa = !excludeOa || String(r.az ?? '').trim().toUpperCase() !== 'OA';
+                return matchDistrict && matchOa;
+            });
+
             const uniqueAz = [...new Set(
                 rows
                     .map((r) => String(r.az ?? '').trim())
@@ -417,7 +481,9 @@
                     return `<option value="${escaped}">${val}</option>`;
                 }).join('');
 
-            if (selectedAz && uniqueAz.includes(selectedAz)) {
+            if (selectedAz && uniqueAz.some((v) => v.toUpperCase() === selectedAz.toUpperCase())) {
+                const matched = uniqueAz.find((v) => v.toUpperCase() === selectedAz.toUpperCase());
+                selectedAz = matched ?? '';
                 priorityAzFilter.value = selectedAz;
             } else {
                 selectedAz = '';
@@ -425,7 +491,12 @@
             }
         }
 
+        function syncAzFilterWithCurrentRows() {
+            populateAzFilterOptions();
+        }
+
         function renderThead() {
+            if (!priorityTheadRow) return;
             if (!activeMode) {
                 priorityTheadRow.innerHTML = `
                     <th class="px-3 py-2.5 whitespace-nowrap">Informasi</th>
@@ -443,6 +514,7 @@
                 { key: 'm',  label: sheetLabels.m  ?? 'M' },
                 { key: 'n',  label: sheetLabels.n  ?? 'N' },
                 { key: 'o',  label: sheetLabels.o  ?? 'O' },
+                { key: 'y',  label: sheetLabels.y  ?? 'District' },
                 { key: 'au', label: sheetLabels.au ?? 'AU' },
                 { key: 'av', label: sheetLabels.av ?? 'AV' },
                 { key: 'ax', label: sheetLabels.ax ?? 'AX' },
@@ -486,6 +558,7 @@
         }
 
         function renderPriorityTable() {
+            if (!priorityTbody || !priorityInfo || !priorityPagination || !priorityEntries) return;
             renderThead();
 
             if (!activeMode) {
@@ -498,17 +571,23 @@
                 `;
                 priorityInfo.textContent = 'Showing 0 to 0 of 0 entries';
                 priorityPagination.innerHTML = '';
+                resetPriorityBtn?.classList.add('hidden');
                 return;
             }
 
-            const q = prioritySearch.value.trim().toLowerCase();
-            const perPage = parseInt(priorityEntries.value, 10);
+            resetPriorityBtn?.classList.remove('hidden');
+
+            const q = (prioritySearch?.value ?? '').trim().toLowerCase();
+            const perPage = parseInt(priorityEntries.value, 10) || 10;
             const rows = getRawModeRows();
 
             let filtered = rows.filter((r) => {
-                const matchAz = !selectedAz || String(r.az ?? '').trim() === selectedAz;
+                const azUpper = String(r.az ?? '').trim().toUpperCase();
+                const matchOa = !excludeOa || azUpper !== 'OA';
+                const matchAz = !selectedAz || azUpper === selectedAz.toUpperCase();
+                const matchDistrict = !selectedDistrict || String(r.y ?? '').trim().toUpperCase() === selectedDistrict.toUpperCase();
                 const matchSearch = !q || Object.values(r).some((v) => String(v).toLowerCase().includes(q));
-                return matchAz && matchSearch;
+                return matchOa && matchAz && matchDistrict && matchSearch;
             });
 
             if (prioritySortKey) {
@@ -535,13 +614,14 @@
                         <td class="px-3 py-2 whitespace-nowrap">${r.m}</td>
                         <td class="px-3 py-2 whitespace-nowrap">${r.n}</td>
                         <td class="px-3 py-2 whitespace-nowrap">${r.o}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">${r.y}</td>
                         <td class="px-3 py-2 whitespace-nowrap">${r.au}</td>
                         <td class="px-3 py-2 whitespace-nowrap">${r.av}</td>
                         <td class="px-3 py-2 whitespace-nowrap">${r.ax}</td>
                         <td class="px-3 py-2 whitespace-nowrap font-medium text-slate-800">${r.az}</td>
                     </tr>
                 `).join('')
-                : `<tr><td colspan="13" class="px-3 py-4 text-center text-slate-400">Tidak ada data</td></tr>`;
+                : `<tr><td colspan="14" class="px-3 py-4 text-center text-slate-400">Tidak ada data</td></tr>`;
 
             const from = filtered.length === 0 ? 0 : start + 1;
             const to = Math.min(start + perPage, filtered.length);
@@ -574,15 +654,73 @@
             priorityPagination.appendChild(mkBtn('&raquo;', totalPages, priorityPage === totalPages));
         }
 
+        function openOtherDetailByAz(azLabel = '') {
+            activeMode = 'other';
+            selectedDistrict = '';
+            excludeOa = false;
+            prioritySortKey = null;
+            prioritySortDir = 'asc';
+            priorityPage = 1;
+            if (prioritySearch) prioritySearch.value = '';
+            if (priorityTitle) {
+                priorityTitle.textContent = azLabel
+                    ? `Data Lainnya - ${azLabel} ({{ $loker }})`
+                    : 'Semua Data Lainnya ({{ $loker }})';
+            }
+
+            document.querySelectorAll('.kpi-card').forEach((c) => c.classList.remove('ring-2', 'ring-slate-400'));
+
+            populateAzFilterOptions();
+
+            if (azLabel && priorityAzFilter) {
+                const targetVal = azLabel === '(BLANK)' ? '-' : azLabel;
+                const matchedOption = Array.from(priorityAzFilter.options).find(
+                    (opt) => opt.value.toUpperCase() === targetVal.toUpperCase()
+                );
+                selectedAz = matchedOption ? matchedOption.value : '';
+                priorityAzFilter.value = selectedAz;
+            } else {
+                selectedAz = '';
+                if (priorityAzFilter) priorityAzFilter.value = '';
+            }
+
+            renderPriorityTable();
+            document.getElementById('section-priority')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function openOtherDetailByDistrict(districtLabel = '') {
+            activeMode = 'other';
+            const targetDistrict = districtLabel === '(BLANK)' ? '-' : districtLabel;
+            selectedDistrict = targetDistrict;
+            excludeOa = true;
+            prioritySortKey = null;
+            prioritySortDir = 'asc';
+            priorityPage = 1;
+            if (prioritySearch) prioritySearch.value = '';
+            if (priorityTitle) {
+                priorityTitle.textContent = districtLabel
+                    ? `Data Lainnya - ${districtLabel} (Non OA) ({{ $loker }})`
+                    : 'Semua Data Lainnya (Non OA) ({{ $loker }})';
+            }
+
+            document.querySelectorAll('.kpi-card').forEach((c) => c.classList.remove('ring-2', 'ring-slate-400'));
+
+            syncAzFilterWithCurrentRows();
+            renderPriorityTable();
+            document.getElementById('section-priority')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
         document.querySelectorAll('.kpi-card').forEach((card) => {
             card.addEventListener('click', () => {
                 activeMode = card.dataset.cardFilter;
                 selectedAz = '';
+                selectedDistrict = '';
+                excludeOa = false;
                 prioritySortKey = null;
                 prioritySortDir = 'asc';
                 priorityPage = 1;
-                prioritySearch.value = '';
-                priorityTitle.textContent = card.dataset.cardTitle || 'Data All Order';
+                if (prioritySearch) prioritySearch.value = '';
+                if (priorityTitle) priorityTitle.textContent = card.dataset.cardTitle || 'Data All Order';
 
                 document.querySelectorAll('.kpi-card').forEach((c) => c.classList.remove('ring-2', 'ring-slate-400'));
                 card.classList.add('ring-2', 'ring-slate-400');
@@ -596,12 +734,13 @@
         resetPriorityBtn?.addEventListener('click', () => {
             activeMode = null;
             selectedAz = '';
+            selectedDistrict = '';
+            excludeOa = false;
             prioritySortKey = null;
             prioritySortDir = 'asc';
             priorityPage = 1;
-            prioritySearch.value = '';
-            priorityTitle.textContent = 'Detail Data';
-            resetPriorityBtn.classList.add('hidden');
+            if (prioritySearch) prioritySearch.value = '';
+            if (priorityTitle) priorityTitle.textContent = 'Detail Data';
             document.querySelectorAll('.kpi-card').forEach((c) => c.classList.remove('ring-2', 'ring-slate-400'));
             populateAzFilterOptions();
             renderPriorityTable();
@@ -613,10 +752,143 @@
             renderPriorityTable();
         });
 
-        prioritySearch.addEventListener('input', () => { priorityPage = 1; renderPriorityTable(); });
-        priorityEntries.addEventListener('change', () => { priorityPage = 1; renderPriorityTable(); });
+        prioritySearch?.addEventListener('input', () => { priorityPage = 1; renderPriorityTable(); });
+        priorityEntries?.addEventListener('change', () => { priorityPage = 1; renderPriorityTable(); });
         populateAzFilterOptions();
         renderPriorityTable();
+
+        // Chart 1: Sebaran Responsibility (Donut dari sebaran_responsibility Apps Script, tanpa OA)
+        const sebaranCanvas = document.getElementById('sebaranDonutChart');
+        const sebaranEmptyMsg = document.getElementById('sebaranEmptyMsg');
+
+        if (sebaranCanvas && typeof Chart !== 'undefined') {
+            const sebaranLabels = sebaranResponsibility.map((item) => String(item.label ?? '-'));
+            const sebaranCounts = sebaranResponsibility.map((item) => Number(item.count) || 0);
+
+            if (sebaranLabels.length === 0) {
+                sebaranCanvas.classList.add('hidden');
+                sebaranEmptyMsg?.classList.remove('hidden');
+            } else {
+                const palette = [
+                    '#4f86f7', '#5ec2c6', '#f2b84b', '#f08c4b', '#9c6ade',
+                    '#6c9ee8', '#52b788', '#e07a5f', '#8d99ae', '#4ea8de',
+                    '#c77dff', '#2ec4b6', '#ff9f1c', '#e71d36', '#3a86ff'
+                ];
+
+                new Chart(sebaranCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: sebaranLabels,
+                        datasets: [{
+                            label: sheetLabels.az ?? 'Responsibility',
+                            data: sebaranCounts,
+                            backgroundColor: sebaranLabels.map((_, idx) => palette[idx % palette.length]),
+                            borderWidth: 1.5,
+                            borderColor: '#ffffff',
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '58%',
+                        onClick: (event, elements) => {
+                            if (elements.length > 0) {
+                                const index = elements[0].index;
+                                const clickedLabel = sebaranLabels[index] || '';
+                                openOtherDetailByAz(clickedLabel);
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                labels: {
+                                    boxWidth: 10,
+                                    font: { size: 10 }
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (ctx) {
+                                        const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                        const val = Number(ctx.raw) || 0;
+                                        const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
+                                        return ` ${ctx.label}: ${val} (${pct}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // Chart 2: Diagram Batang Sebaran Kolom Y / District (sebaran_y)
+        const sebaranYCanvas = document.getElementById('sebaranYBarChart');
+        const sebaranYEmptyMsg = document.getElementById('sebaranYEmptyMsg');
+
+        if (sebaranYCanvas && typeof Chart !== 'undefined') {
+            const yLabels = sebaranYData.map((item) => String(item.label ?? '-'));
+            const yCounts = sebaranYData.map((item) => Number(item.count) || 0);
+
+            if (yLabels.length === 0) {
+                sebaranYCanvas.classList.add('hidden');
+                sebaranYEmptyMsg?.classList.remove('hidden');
+            } else {
+                const barPalette = [
+                    '#2589bd', '#4f86f7', '#5ec2c6', '#f2b84b', '#f08c4b',
+                    '#9c6ade', '#52b788', '#e07a5f', '#8d99ae', '#4ea8de'
+                ];
+
+                new Chart(sebaranYCanvas, {
+                    type: 'bar',
+                    data: {
+                        labels: yLabels,
+                        datasets: [{
+                            label: sheetLabels.y ?? 'Region',
+                            data: yCounts,
+                            backgroundColor: yLabels.map((_, idx) => barPalette[idx % barPalette.length]),
+                            borderRadius: 4,
+                            maxBarThickness: 56,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: (event, elements) => {
+                            if (elements.length > 0) {
+                                const index = elements[0].index;
+                                const clickedY = yLabels[index] || '';
+                                openOtherDetailByDistrict(clickedY);
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { precision: 0, font: { size: 10 } }
+                            },
+                            x: {
+                                ticks: { font: { size: 10 } }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (ctx) {
+                                        const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                        const val = Number(ctx.raw) || 0;
+                                        const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
+                                        return ` ${ctx.label}: ${val} (${pct}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
 
         // Data Tabel 2: New Site On Air
         const siteRows = [
@@ -671,9 +943,10 @@
         });
 
         function renderSiteTable() {
+            if (!siteTbody || !siteInfo || !sitePagination || !siteEntries) return;
             updateSiteSortIndicators();
-            const q = siteSearch.value.trim().toLowerCase();
-            const perPage = parseInt(siteEntries.value, 10);
+            const q = (siteSearch?.value ?? '').trim().toLowerCase();
+            const perPage = parseInt(siteEntries.value, 10) || 10;
             let filtered = siteRows.filter((r) =>
                 Object.values(r).some((v) => String(v).toLowerCase().includes(q))
             );
@@ -714,71 +987,9 @@
             sitePagination.appendChild(btn);
         }
 
-        siteSearch.addEventListener('input', () => { sitePage = 1; renderSiteTable(); });
-        siteEntries.addEventListener('change', () => { sitePage = 1; renderSiteTable(); });
+        siteSearch?.addEventListener('input', () => { sitePage = 1; renderSiteTable(); });
+        siteEntries?.addEventListener('change', () => { sitePage = 1; renderSiteTable(); });
         renderSiteTable();
-
-        // Chart 1: Task Open by Program (Donut)
-        new Chart(document.getElementById('programDonutChart'), {
-            type: 'doughnut',
-            data: {
-                labels: ['FIMO', 'FRIO', 'UPGRADE', 'Rebalancing', 'Upgrade', 'Tagging VLAN', 'Intermediate', 'Assessment', 'Fiberisasi Khusus', 'Piloting TCONT', 'Access_Combat'],
-                datasets: [{
-                    data: [22, 18, 16, 12, 10, 6, 4, 3, 2, 1, 1],
-                    backgroundColor: [
-                        '#4f86f7', '#5ec2c6', '#f2b84b', '#f08c4b', '#9c6ade',
-                        '#6c9ee8', '#52b788', '#e07a5f', '#8d99ae', '#4ea8de', '#c77dff'
-                    ],
-                    borderWidth: 1,
-                    borderColor: '#ffffff',
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                cutout: '58%',
-                plugins: {
-                    legend: {
-                        position: 'top',
-                        labels: { boxWidth: 10, font: { size: 9 } }
-                    }
-                }
-            }
-        });
-
-        // Chart 2: Task Open by Regional (Bar)
-        new Chart(document.getElementById('regionalBarChart'), {
-            type: 'bar',
-            data: {
-                labels: ['EASTERN JABOTABEK', 'JAKARTA BANTEN', 'JABAR'],
-                datasets: [{
-                    label: 'Task Open',
-                    data: [690, 6, 305],
-                    backgroundColor: '#2589bd',
-                    barThickness: 110,
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        max: 700,
-                        ticks: { stepSize: 100, font: { size: 10 } }
-                    },
-                    x: {
-                        ticks: { font: { size: 10 } }
-                    }
-                },
-                plugins: {
-                    legend: {
-                        position: 'top',
-                        labels: { boxWidth: 14, font: { size: 10 } }
-                    }
-                }
-            }
-        });
     </script>
 </body>
 </html>
