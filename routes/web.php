@@ -50,6 +50,7 @@ Route::middleware('sheet.auth')->group(function () {
                 'column_labels'          => $defaultLabels,
                 'sebaran_responsibility' => [],
                 'sebaran_y'              => [],
+                'new_site_on_air'        => [],
             ];
 
             if (! $url) {
@@ -110,12 +111,17 @@ Route::middleware('sheet.auth')->group(function () {
                     ? $json['sebaran_y']
                     : [];
 
+                $newSiteOnAir = is_array($json['new_site_on_air'] ?? null)
+                    ? array_slice($json['new_site_on_air'], 0, 10)
+                    : [];
+
                 return [
                     'summary'                => $summary,
                     'details'                => $details,
                     'column_labels'          => $labels,
                     'sebaran_responsibility' => $sebaranResponsibility,
                     'sebaran_y'              => $sebaranY,
+                    'new_site_on_air'        => $newSiteOnAir,
                 ];
             } catch (\Throwable $e) {
                 Log::error('Google Sheet Exception: ' . $e->getMessage());
@@ -130,6 +136,7 @@ Route::middleware('sheet.auth')->group(function () {
             'column_labels'          => $dashboardData['column_labels'],
             'sebaran_responsibility' => $dashboardData['sebaran_responsibility'],
             'sebaran_y'              => $dashboardData['sebaran_y'],
+            'new_site_on_air'        => $dashboardData['new_site_on_air'],
         ]);
     })->name('dashboard');
 

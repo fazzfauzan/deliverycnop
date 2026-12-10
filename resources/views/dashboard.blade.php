@@ -21,11 +21,22 @@
     $displayName = strtoupper($sheetUser['name'] ?? ($sheetUser['username'] ?? 'USER'));
     $subunit = strtoupper($sheetUser['subunit'] ?? 'MBB');
     $loker = strtoupper($sheetUser['loker'] ?? 'AREA');
-    $sebaranYCollection = collect($sebaran_y ?? []);
-    $totalSebaranY = (int) $sebaranYCollection->sum('count');
+
+    $isNonBlankLabel = function ($val): bool {
+        $cleaned = strtoupper(trim((string) $val));
+        return $cleaned !== '' && $cleaned !== '-' && $cleaned !== '(BLANK)';
+    };
+
+    $filteredSebaranY = collect($sebaran_y ?? [])
+        ->filter(fn ($row) => $isNonBlankLabel($row['label'] ?? ''))
+        ->values();
+    $totalSebaranY = (int) $filteredSebaranY->sum('count');
 
     $filteredSebaran = collect($sebaran_responsibility ?? [])
-        ->filter(fn ($row) => strtoupper(trim((string) ($row['label'] ?? ''))) !== 'OA')
+        ->filter(function ($row) use ($isNonBlankLabel) {
+            $upper = strtoupper(trim((string) ($row['label'] ?? '')));
+            return $isNonBlankLabel($upper) && $upper !== 'OA';
+        })
         ->values();
     $totalSebaran = (int) $filteredSebaran->sum('count');
     $pembagiSebaran = max(1, $totalSebaran);
@@ -296,7 +307,7 @@
                     </div>
                 </section>
 
-                {{-- Tabel 2: New Site On Air --}}
+                {{-- Tabel 2: New Site On Air (Independen dari onClick KPI / Chart) --}}
                 <section id="section-sites" class="rounded-lg border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
                     <h3 class="mb-4 text-sm font-bold text-slate-800">New Site On Air</h3>
 
@@ -345,7 +356,7 @@
                     </div>
 
                     <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-                        <div id="site-info">Showing 1 to 10 of 10 entries</div>
+                        <div id="site-info">Showing 0 to 0 of 0 entries</div>
                         <div id="site-pagination" class="flex items-center gap-1"></div>
                     </div>
                 </section>
@@ -395,18 +406,26 @@
             return dir === 'asc' ? result : -result;
         }
 
-        // Data Tabel Utama & Sebaran Responsibility (dari Google Sheet All Order)
+        function isNonBlankLabel(label) {
+            const cleaned = String(label ?? '').trim().toUpperCase();
+            return cleaned !== '' && cleaned !== '-' && cleaned !== '(BLANK)';
+        }
+
+        // Data Tabel Utama & Sebaran Responsibility / Region (dari Google Sheet All Order)
         const sheetDetails = {{ Illuminate\Support\Js::from($details ?? ['total' => [], 'open' => [], 'issue' => [], 'confirmation' => [], 'other' => []]) }};
         const sheetLabels = {{ Illuminate\Support\Js::from($column_labels ?? [
             'b' => 'B', 'd' => 'D', 'f' => 'F', 'h' => 'H', 'i' => 'I',
             'm' => 'M', 'n' => 'N', 'o' => 'O', 'y' => 'Y', 'au' => 'AU', 'av' => 'AV', 'ax' => 'AX', 'az' => 'AZ',
         ]) }};
         const rawSebaran = {{ Illuminate\Support\Js::from($sebaran_responsibility ?? []) }};
-        const sebaranResponsibility = (Array.isArray(rawSebaran) ? rawSebaran : []).filter(
-            (item) => String(item.label ?? '').trim().toUpperCase() !== 'OA'
-        );
+        const sebaranResponsibility = (Array.isArray(rawSebaran) ? rawSebaran : []).filter((item) => {
+            const upper = String(item.label ?? '').trim().toUpperCase();
+            return isNonBlankLabel(upper) && upper !== 'OA';
+        });
         const rawSebaranY = {{ Illuminate\Support\Js::from($sebaran_y ?? []) }};
-        const sebaranYData = Array.isArray(rawSebaranY) ? rawSebaranY : [];
+        const sebaranYData = (Array.isArray(rawSebaranY) ? rawSebaranY : []).filter((item) =>
+            isNonBlankLabel(item.label)
+        );
 
         let activeMode = null; // null sebelum kartu diklik | 'total' | 'open' | 'issue' | 'confirmation' | 'other'
         let selectedAz = '';
@@ -433,22 +452,27 @@
             }
 
             const list = Array.isArray(sheetDetails[activeMode]) ? sheetDetails[activeMode] : [];
-            return list.map((item, idx) => ({
-                no: idx + 1,
-                b:  item.b  ?? '-',
-                d:  item.d  ?? '-',
-                f:  item.f  ?? '-',
-                h:  item.h  ?? '-',
-                i:  item.i  ?? '-',
-                m:  item.m  ?? '-',
-                n:  item.n  ?? '-',
-                o:  item.o  ?? '-',
-                y:  item.y  ?? '-',
-                au: item.au ?? '-',
-                av: item.av ?? '-',
-                ax: item.ax ?? '-',
-                az: item.az ?? '-',
-            }));
+            return list
+                .filter((item) => {
+                    const colB = String(item.b ?? '').trim();
+                    return colB !== '' && colB !== '-';
+                })
+                .map((item, idx) => ({
+                    no: idx + 1,
+                    b:  String(item.b).trim(),
+                    d:  item.d  ?? '-',
+                    f:  item.f  ?? '-',
+                    h:  item.h  ?? '-',
+                    i:  item.i  ?? '-',
+                    m:  item.m  ?? '-',
+                    n:  item.n  ?? '-',
+                    o:  item.o  ?? '-',
+                    y:  item.y  ?? '-',
+                    au: item.au ?? '-',
+                    av: item.av ?? '-',
+                    ax: item.ax ?? '-',
+                    az: item.az ?? '-',
+                }));
         }
 
         function populateAzFilterOptions() {
@@ -673,9 +697,8 @@
             populateAzFilterOptions();
 
             if (azLabel && priorityAzFilter) {
-                const targetVal = azLabel === '(BLANK)' ? '-' : azLabel;
                 const matchedOption = Array.from(priorityAzFilter.options).find(
-                    (opt) => opt.value.toUpperCase() === targetVal.toUpperCase()
+                    (opt) => opt.value.toUpperCase() === azLabel.toUpperCase()
                 );
                 selectedAz = matchedOption ? matchedOption.value : '';
                 priorityAzFilter.value = selectedAz;
@@ -690,8 +713,7 @@
 
         function openOtherDetailByDistrict(districtLabel = '') {
             activeMode = 'other';
-            const targetDistrict = districtLabel === '(BLANK)' ? '-' : districtLabel;
-            selectedDistrict = targetDistrict;
+            selectedDistrict = String(districtLabel ?? '').trim();
             excludeOa = true;
             prioritySortKey = null;
             prioritySortDir = 'asc';
@@ -757,12 +779,12 @@
         populateAzFilterOptions();
         renderPriorityTable();
 
-        // Chart 1: Sebaran Responsibility (Donut dari sebaran_responsibility Apps Script, tanpa OA)
+        // Chart 1: Sebaran Responsibility (Donut dari sebaran_responsibility Apps Script, tanpa OA & blank)
         const sebaranCanvas = document.getElementById('sebaranDonutChart');
         const sebaranEmptyMsg = document.getElementById('sebaranEmptyMsg');
 
         if (sebaranCanvas && typeof Chart !== 'undefined') {
-            const sebaranLabels = sebaranResponsibility.map((item) => String(item.label ?? '-'));
+            const sebaranLabels = sebaranResponsibility.map((item) => String(item.label ?? '').trim());
             const sebaranCounts = sebaranResponsibility.map((item) => Number(item.count) || 0);
 
             if (sebaranLabels.length === 0) {
@@ -822,12 +844,12 @@
             }
         }
 
-        // Chart 2: Diagram Batang Sebaran Kolom Y / District (sebaran_y)
+        // Chart 2: Diagram Batang Sebaran Kolom Y / District (sebaran_y, tanpa blank)
         const sebaranYCanvas = document.getElementById('sebaranYBarChart');
         const sebaranYEmptyMsg = document.getElementById('sebaranYEmptyMsg');
 
         if (sebaranYCanvas && typeof Chart !== 'undefined') {
-            const yLabels = sebaranYData.map((item) => String(item.label ?? '-'));
+            const yLabels = sebaranYData.map((item) => String(item.label ?? '').trim());
             const yCounts = sebaranYData.map((item) => Number(item.count) || 0);
 
             if (yLabels.length === 0) {
@@ -890,19 +912,73 @@
             }
         }
 
-        // Data Tabel 2: New Site On Air
-        const siteRows = [
-            { tanggal: '11-Mar-2026', siteId: 'COC423', nim: '0318/TC.01/VS-01/III/2026', siteName: 'EventRAFI2026PwMerak1', program: 'Event' },
-            { tanggal: '11-Mar-2026', siteId: 'COC436', nim: '0318/TC.01/VS-01/III/2026', siteName: 'EventRAFI2026PwMerak2', program: 'Event' },
-            { tanggal: '15-Oct-2026', siteId: 'ISX393', nim: '1339/TC.01/VS-01/IX/2026', siteName: 'F_JSX393_RajawaliBaratBTSH-TBC', program: 'Rescoping' },
-            { tanggal: '15-Oct-2026', siteId: 'DPK893', nim: '1400/TC.01/VS-01/IX/2026', siteName: 'OMANGGISHARIJAMUKTI-DMT', program: 'New Infra' },
-            { tanggal: '15-Oct-2026', siteId: 'COC100', nim: 'NY NIM', siteName: 'EventSynchronize2026GateH', program: 'Event' },
-            { tanggal: '15-Oct-2026', siteId: 'COC436', nim: 'NY NIM', siteName: 'EventSynchronize2026GambirExpo', program: 'Event' },
-            { tanggal: '15-Oct-2026', siteId: 'COC005', nim: 'NY NIM', siteName: 'EventSynchronize2026GateF', program: 'Event' },
-            { tanggal: '15-Oct-2026', siteId: 'JKB906', nim: '5161/TC.12/EN-01/IX/2026', siteName: 'JKB906-HTLBFASHIONIBS-MACRO', program: 'Upgrade' },
-            { tanggal: '18 Nov 2026', siteId: 'JKS174', nim: '5042/TC.12/EN-01/III/2026', siteName: 'BANKBALI', program: 'UG 10K' },
-            { tanggal: '20 Jul 2026', siteId: 'LPL308', nim: '0105/TC.12/EN-01/I/2026', siteName: 'PERUMCLUSTERKEDAWUNGGOLG GMS', program: 'Fronthaul' },
-        ];
+        // Data Tabel 2: New Site On Air (10 data AV = "Closed" terbaru berdasarkan kolom AU, independen dari onClick)
+        const rawSiteRows = {{ Illuminate\Support\Js::from($new_site_on_air ?? []) }};
+        const siteRows = (Array.isArray(rawSiteRows) ? rawSiteRows : []).slice(0, 10);
+
+        function parseSiteDate(val) {
+            const str = String(val ?? '').trim();
+            if (!str || str === '-') return null;
+
+            const monthMap = {
+                jan: 0, january: 0,
+                feb: 1, february: 1,
+                mar: 2, march: 2,
+                apr: 3, april: 3,
+                may: 4, mei: 4,
+                jun: 5, june: 5,
+                jul: 6, july: 6,
+                aug: 7, august: 7, agu: 7, agustus: 7,
+                sep: 8, sept: 8, september: 8,
+                oct: 9, october: 9, okt: 9, oktober: 9,
+                nov: 10, november: 10,
+                dec: 11, december: 11, des: 11, desember: 11,
+            };
+
+            // Format seperti "9-Dec-2026", "10-Dec-2026", "11-Mar-2206", atau "9 Dec 2026"
+            const dmyName = str.match(/^(\d{1,2})[\s\/\-]([A-Za-z]+)[\s\/\-](\d{2,4})(?:\s+.*)?$/);
+            if (dmyName) {
+                const day = parseInt(dmyName[1], 10);
+                const monthIdx = monthMap[dmyName[2].toLowerCase()];
+                let year = parseInt(dmyName[3], 10);
+                if (year < 100) year += 2000;
+                // Koreksi otomatis jika tahun di sheet salah ketik menjadi 2206
+                if (year === 2206) year = 2026;
+
+                if (monthIdx !== undefined) {
+                    const dt = new Date(year, monthIdx, day);
+                    return isNaN(dt.getTime()) ? null : dt.getTime();
+                }
+            }
+
+            // Format numerik dd/mm/yyyy atau dd-mm-yyyy
+            const dmyNum = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:\s+.*)?$/);
+            if (dmyNum) {
+                const day = parseInt(dmyNum[1], 10);
+                const monthIdx = parseInt(dmyNum[2], 10) - 1;
+                let year = parseInt(dmyNum[3], 10);
+                if (year < 100) year += 2000;
+                if (year === 2206) year = 2026;
+
+                const dt = new Date(year, monthIdx, day);
+                return isNaN(dt.getTime()) ? null : dt.getTime();
+            }
+
+            const ts = Date.parse(str);
+            return isNaN(ts) ? null : ts;
+        }
+
+        function compareSiteValues(aRow, bRow, key, dir = 'asc') {
+            if (key === 'tanggal') {
+                const tsA = parseSiteDate(aRow.tanggal);
+                const tsB = parseSiteDate(bRow.tanggal);
+                if (tsA === null && tsB === null) return 0;
+                if (tsA === null) return 1;
+                if (tsB === null) return -1;
+                return dir === 'asc' ? tsA - tsB : tsB - tsA;
+            }
+            return compareValues(aRow[key], bRow[key], dir);
+        }
 
         let sitePage = 1;
         let siteSortKey = null;
@@ -953,7 +1029,7 @@
 
             if (siteSortKey) {
                 filtered = [...filtered].sort((a, b) =>
-                    compareValues(a[siteSortKey], b[siteSortKey], siteSortDir)
+                    compareSiteValues(a, b, siteSortKey, siteSortDir)
                 );
             }
 
@@ -980,11 +1056,21 @@
             siteInfo.textContent = `Showing ${from} to ${to} of ${filtered.length} entries`;
 
             sitePagination.innerHTML = '';
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.textContent = '1';
-            btn.className = 'min-w-[26px] rounded border border-[#0d6efd] bg-[#0d6efd] px-2 py-1 text-xs font-semibold text-white';
-            sitePagination.appendChild(btn);
+            for (let p = 1; p <= totalPages; p++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = String(p);
+                btn.className = `min-w-[26px] rounded border px-2 py-1 text-xs ${
+                    p === sitePage
+                        ? 'border-[#0d6efd] bg-[#0d6efd] font-semibold text-white'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`;
+                btn.addEventListener('click', () => {
+                    sitePage = p;
+                    renderSiteTable();
+                });
+                sitePagination.appendChild(btn);
+            }
         }
 
         siteSearch?.addEventListener('input', () => { sitePage = 1; renderSiteTable(); });
