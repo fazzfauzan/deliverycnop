@@ -33,10 +33,7 @@
     $totalSebaranY = (int) $filteredSebaranY->sum('count');
 
     $filteredSebaran = collect($sebaran_responsibility ?? [])
-        ->filter(function ($row) use ($isNonBlankLabel) {
-            $upper = strtoupper(trim((string) ($row['label'] ?? '')));
-            return $isNonBlankLabel($upper) && $upper !== 'OA';
-        })
+        ->filter(fn ($row) => $isNonBlankLabel($row['label'] ?? ''))
         ->values();
     $totalSebaran = (int) $filteredSebaran->sum('count');
     $pembagiSebaran = max(1, $totalSebaran);
@@ -59,7 +56,7 @@
                     <span>Dashboard</span>
                 </a>
 
-                <a href="#section-priority" class="nav-link flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-300 hover:bg-white/5 hover:text-white transition">
+                <a href="{{ route('inbox') }}" class="nav-link flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-300 hover:bg-white/5 hover:text-white transition">
                     <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5A2.5 2.5 0 015.5 5h13A2.5 2.5 0 0121 7.5v9a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 16.5v-9z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h4.5l1.5 2.5h6L16.5 10H21" />
@@ -287,7 +284,7 @@
                         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <h3 class="text-sm font-bold text-slate-800">
-                                    Sebaran Region ({{ $loker }})
+                                    Sebaran District ({{ $loker }})
                                 </h3>
                                 <p class="text-[11px] text-slate-400">
                                     Sebaran Order NY On Air District
@@ -418,10 +415,9 @@
             'm' => 'M', 'n' => 'N', 'o' => 'O', 'y' => 'Y', 'au' => 'AU', 'av' => 'AV', 'ax' => 'AX', 'az' => 'AZ',
         ]) }};
         const rawSebaran = {{ Illuminate\Support\Js::from($sebaran_responsibility ?? []) }};
-        const sebaranResponsibility = (Array.isArray(rawSebaran) ? rawSebaran : []).filter((item) => {
-            const upper = String(item.label ?? '').trim().toUpperCase();
-            return isNonBlankLabel(upper) && upper !== 'OA';
-        });
+        const sebaranResponsibility = (Array.isArray(rawSebaran) ? rawSebaran : []).filter((item) =>
+            isNonBlankLabel(item.label)
+        );
         const rawSebaranY = {{ Illuminate\Support\Js::from($sebaran_y ?? []) }};
         const sebaranYData = (Array.isArray(rawSebaranY) ? rawSebaranY : []).filter((item) =>
             isNonBlankLabel(item.label)
@@ -679,17 +675,17 @@
         }
 
         function openOtherDetailByAz(azLabel = '') {
-            activeMode = 'other';
+            activeMode = 'total';
             selectedDistrict = '';
-            excludeOa = false;
+            excludeOa = true;
             prioritySortKey = null;
             prioritySortDir = 'asc';
             priorityPage = 1;
             if (prioritySearch) prioritySearch.value = '';
             if (priorityTitle) {
                 priorityTitle.textContent = azLabel
-                    ? `Data Lainnya - ${azLabel} ({{ $loker }})`
-                    : 'Semua Data Lainnya ({{ $loker }})';
+                    ? `Data ${azLabel} `
+                    : 'Semua Data Responsibility ({{ $loker }})';
             }
 
             document.querySelectorAll('.kpi-card').forEach((c) => c.classList.remove('ring-2', 'ring-slate-400'));
@@ -712,7 +708,7 @@
         }
 
         function openOtherDetailByDistrict(districtLabel = '') {
-            activeMode = 'other';
+            activeMode = 'total';
             selectedDistrict = String(districtLabel ?? '').trim();
             excludeOa = true;
             prioritySortKey = null;
@@ -721,8 +717,8 @@
             if (prioritySearch) prioritySearch.value = '';
             if (priorityTitle) {
                 priorityTitle.textContent = districtLabel
-                    ? `Data Lainnya - ${districtLabel} (Non OA) ({{ $loker }})`
-                    : 'Semua Data Lainnya (Non OA) ({{ $loker }})';
+                    ? `Data ${districtLabel}`
+                    : 'Semua Data (Exclude OA) ({{ $loker }})';
             }
 
             document.querySelectorAll('.kpi-card').forEach((c) => c.classList.remove('ring-2', 'ring-slate-400'));

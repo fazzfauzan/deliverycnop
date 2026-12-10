@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ServOps - Inbox Task</title>
+    @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @else
+        <script src="https://cdn.tailwindcss.com"></script>
+    @endif
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+    </style>
+</head>
+@php
+    $sheetUser = $user ?? session('sheet_user', []);
+    $displayName = strtoupper($sheetUser['name'] ?? ($sheetUser['username'] ?? 'FAZZ FAUZAN RAZZAQ'));
+    $subunit = strtoupper($sheetUser['subunit'] ?? 'MBB');
+    $loker = strtoupper($sheetUser['loker'] ?? 'MSOAREA2');
+    $labels = $column_labels ?? [];
+@endphp
+<body class="min-h-screen bg-[#f4f6f9] text-slate-800">
+    <div class="flex min-h-screen w-full">
+        {{-- Sidebar Kiri --}}
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-30 flex w-[180px] shrink-0 flex-col bg-[#0f213a] text-slate-300 transition-transform duration-200 lg:static lg:translate-x-0 -translate-x-full">
+            <div class="flex h-14 items-center px-4 border-b border-white/10">
+                <a href="{{ route('dashboard') }}" class="text-lg font-bold tracking-tight text-white">
+                    ServOps
+                </a>
+            </div>
+
+            <nav class="flex-1 space-y-1 px-2.5 py-4 text-[13px]">
+                <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-300 hover:bg-white/5 hover:text-white transition">
+                    <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z" />
+                    </svg>
+                    <span>Dashboard</span>
+                </a>
+
+                <a href="{{ route('inbox') }}" class="flex items-center gap-2.5 rounded-md bg-[#0d6efd] px-3 py-2 font-medium text-white shadow-xs">
+                    <svg class="h-4 w-4 shrink-0 text-white" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                    </svg>
+                    <span>Inbox Task</span>
+                </a>
+
+                <a href="{{ route('dashboard') }}#section-charts" class="flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-300 hover:bg-white/5 hover:text-white transition">
+                    <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m4 6V7m4 10v-3M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                    <span>Report</span>
+                </a>
+
+                <a href="{{ route('dashboard') }}#section-sites" class="flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-300 hover:bg-white/5 hover:text-white transition">
+                    <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span>Setting</span>
+                </a>
+            </nav>
+        </aside>
+
+        {{-- Overlay Mobile Sidebar --}}
+        <div id="sidebar-overlay" class="fixed inset-0 z-20 hidden bg-black/40 lg:hidden"></div>
+
+        {{-- Konten Utama --}}
+        <div class="flex min-w-0 flex-1 flex-col">
+            {{-- Topbar --}}
+            <header class="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6">
+                <div class="flex items-center gap-3">
+                    <button id="sidebar-toggle" type="button" class="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Toggle menu">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                    <h1 class="text-lg font-semibold text-slate-900">Summary</h1>
+                </div>
+
+                <div class="flex items-center gap-4">
+                    <button type="button" class="relative rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700" title="Notifikasi">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                        </svg>
+                    </button>
+
+                    <div class="flex items-center gap-2.5">
+                        <div class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
+                            {{ strtoupper(substr($displayName, 0, 1)) }}
+                        </div>
+                        <div class="hidden sm:block text-left leading-tight">
+                            <div class="text-[11px] font-bold tracking-wide text-slate-800">{{ $displayName }}</div>
+                            <div class="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                                {{ $loker }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <form action="{{ route('logout') }}" method="POST">
+                        @csrf
+                        <button
+                            type="submit"
+                            class="inline-flex items-center gap-1.5 rounded border border-red-300 bg-white px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50"
+                        >
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                            </svg>
+                            <span>Logout</span>
+                        </button>
+                    </form>
+                </div>
+            </header>
+
+            {{-- Body Inbox Task --}}
+            <main class="flex-1 space-y-4 p-4 sm:p-6">
+                {{-- Header Halaman & Tombol Refresh --}}
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-bold tracking-tight text-slate-900">Inbox Task</h2>
+                        <p class="text-xs text-slate-500">Kelola seluruh task yang masuk ke tim ServOps</p>
+                    </div>
+
+                    <button
+                        id="btn-refresh-inbox"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 rounded bg-[#0d6efd] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-600"
+                    >
+                        <svg id="refresh-icon" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+
+                {{-- Bar Filter --}}
+                <section class="rounded-lg border border-slate-200/80 bg-white p-4 shadow-xs">
+                    <form id="inbox-filter-form" class="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+                        {{-- Search --}}
+                        <div class="md:col-span-4">
+                            <label for="inbox-search" class="mb-1 block text-xs font-semibold text-slate-700">Search</label>
+                            <div class="flex">
+                                <div class="relative flex-1">
+                                    <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+                                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
+                                        </svg>
+                                    </span>
+                                    <input
+                                        id="inbox-search"
+                                        type="text"
+                                        placeholder="Cari ID Task atau Customer"
+                                        class="w-full rounded-l border border-slate-300 py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#0d6efd] focus:outline-none"
+                                    >
+                                </div>
+                                <button
+                                    id="btn-search-inbox"
+                                    type="submit"
+                                    class="rounded-r bg-[#0d6efd] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+                                >
+                                    Cari
+                                </button>
+                            </div>
+                        </div>
+
+                        {{-- Status --}}
+                        <div class="md:col-span-2">
+                            <label for="filter-status" class="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+                            <select
+                                id="filter-status"
+                                class="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#0d6efd] focus:outline-none"
+                            >
+                                <option value="">Semua Status</option>
+                                <option value="Open">Open</option>
+                                <option value="Issue">Issue</option>
+                                <option value="Confirmation">Confirmation</option>
+                                <option value="Closed">Closed</option>
+                            </select>
+                        </div>
+
+                        {{-- Tipe --}}
+                        <div class="md:col-span-2">
+                            <label for="filter-tipe" class="mb-1 block text-xs font-semibold text-slate-700">Tipe</label>
+                            <select
+                                id="filter-tipe"
+                                class="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#0d6efd] focus:outline-none"
+                            >
+                                <option value="">Semua Tipe</option>
+                                <option value="TA FFM">TA FFM</option>
+                                <option value="SQUAT">SQUAT</option>
+                            </select>
+                        </div>
+
+                        {{-- Milestone --}}
+                        <div class="md:col-span-2">
+                            <label for="filter-milestone" class="mb-1 block text-xs font-semibold text-slate-700">Milestone</label>
+                            <select
+                                id="filter-milestone"
+                                class="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#0d6efd] focus:outline-none"
+                            >
+                                <option value="">Semua Prioritas</option>
+                                <option value="03. L0 - Survey">03. L0 - Survey</option>
+                                <option value="0. Issue - Site BTS">0. Issue - Site BTS</option>
+                                <option value="14. On Air">14. On Air</option>
+                            </select>
+                        </div>
+
+                        {{-- SOW Order + Tombol Filter --}}
+                        <div class="md:col-span-2 flex items-end gap-2">
+                            <div class="flex-1">
+                                <label for="filter-sow" class="mb-1 block text-xs font-semibold text-slate-700">SOW Order</label>
+                                <select
+                                    id="filter-sow"
+                                    class="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700 focus:border-[#0d6efd] focus:outline-none"
+                                >
+                                    <option value="">Semua</option>
+                                    <option value="New Link">New Link</option>
+                                    <option value="Event">Event</option>
+                                    <option value="Upgrade">Upgrade</option>
+                                    <option value="Fronthaul">Fronthaul</option>
+                                    <option value="Percepatan">Percepatan</option>
+                                </select>
+                            </div>
+                            <button
+                                id="btn-apply-filter"
+                                type="submit"
+                                class="inline-flex shrink-0 items-center gap-1 rounded bg-[#0d6efd] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+                            >
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                                </svg>
+                                <span>Filter</span>
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                {{-- Tabel Daftar Task --}}
+                <section class="rounded-lg border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Daftar Task</h3>
+                            <p class="text-xs text-slate-400">Menampilkan seluruh task yang tersedia</p>
+                        </div>
+
+                        <button
+                            id="btn-create-task"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded bg-[#0d6efd] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-600"
+                        >
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                            </svg>
+                            <span>+ buat taks baru</span>
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-left text-xs">
+                            <thead>
+                                <tr class="border-y border-slate-200 bg-slate-50/70 font-semibold text-slate-700">
+                                    <th class="px-3 py-2.5 whitespace-nowrap">{{ ($labels['d'] ?? '') !== '' ? $labels['d'] : 'D' }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap">{{ ($labels['az'] ?? '') !== '' ? $labels['az'] : 'AZ' }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['f'] ?? '') !== '' ? $labels['f'] : 'F' }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['y'] ?? '') !== '' ? $labels['y'] : 'Y' }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['h'] ?? '') !== '' ? $labels['h'] : 'H' }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['n'] ?? '') !== '' ? $labels['n'] : 'N' }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['o'] ?? '') !== '' ? $labels['o'] : 'O' }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['av'] ?? '') !== '' ? $labels['av'] : 'AV' }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inbox-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                        <div id="inbox-info">Menampilkan 1-10 dari 0 data</div>
+                        <div id="inbox-pagination" class="flex items-center gap-1"></div>
+                    </div>
+                </section>
+
+                {{-- Panel Detail Task & Update Task --}}
+                <section id="section-detail-task" class="rounded-lg border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
+                    <h3 class="mb-4 text-sm font-bold text-slate-900">Detail Task</h3>
+
+                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                        {{-- Kolom Kiri: Informasi Task --}}
+                        <div class="space-y-2.5 text-xs">
+                            <h4 class="font-semibold text-slate-800">Informasi Task</h4>
+                            <div class="grid grid-cols-3 gap-2 pt-1">
+                                <span class="font-semibold text-slate-700">ID Task</span>
+                                <span id="detail-id-task" class="col-span-2 text-slate-600">-</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <span class="font-semibold text-slate-700">Site Name</span>
+                                <span id="detail-site-name" class="col-span-2 text-slate-600">-</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <span class="font-semibold text-slate-700">Mitra</span>
+                                <span id="detail-mitra" class="col-span-2 text-slate-600">-</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <span class="font-semibold text-slate-700">Regional</span>
+                                <span id="detail-regional" class="col-span-2 text-slate-600">-</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <span class="font-semibold text-slate-700">SOW Order</span>
+                                <span id="detail-sow" class="col-span-2 text-slate-600">-</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <span class="font-semibold text-slate-700">Milestone</span>
+                                <span id="detail-milestone" class="col-span-2 text-slate-600">-</span>
+                            </div>
+                        </div>
+
+                        {{-- Kolom Kanan: Update Task --}}
+                        <form id="update-task-form" class="space-y-3 text-xs">
+                            <h4 class="font-semibold text-slate-800">Update Task</h4>
+
+                            <div>
+                                <label for="update-status" class="mb-1 block font-medium text-slate-700">Update Status</label>
+                                <select
+                                    id="update-status"
+                                    class="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-[#0d6efd] focus:outline-none"
+                                >
+                                    <option value="Open">Open</option>
+                                    <option value="Issue">Issue</option>
+                                    <option value="Confirmation">Confirmation</option>
+                                    <option value="Closed">Closed</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="update-catatan" class="mb-1 block font-medium text-slate-700">Catatan / Kendala</label>
+                                <textarea
+                                    id="update-catatan"
+                                    rows="3"
+                                    placeholder="Tuliskan catatan atau kendala task..."
+                                    class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0d6efd] focus:outline-none"
+                                ></textarea>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <button
+                                    type="submit"
+                                    class="rounded bg-[#0d6efd] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+                                >
+                                    Simpan Perubahan
+                                </button>
+                                <span id="update-feedback" class="text-[11px] font-medium text-emerald-600"></span>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('sidebar-overlay');
+        const toggleBtn = document.getElementById('sidebar-toggle');
+
+        function closeSidebar() {
+            sidebar.classList.add('-translate-x-full');
+            overlay.classList.add('hidden');
+        }
+
+        toggleBtn?.addEventListener('click', () => {
+            sidebar.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+        });
+        overlay?.addEventListener('click', closeSidebar);
+
+        const rawTasks = {{ Illuminate\Support\Js::from($tasks ?? []) }};
+        const totalExternalCount = {{ (int) ($total_count ?? 0) }};
+        let tasks = Array.isArray(rawTasks) ? [...rawTasks] : [];
+
+        const perPage = 10;
+        let currentPage = 1;
+        let selectedTaskId = null;
+
+        let activeSearch = '';
+        let activeStatus = '';
+        let activeTipe = '';
+        let activeMilestone = '';
+        let activeSow = '';
+
+        const tbody = document.getElementById('inbox-tbody');
+        const infoEl = document.getElementById('inbox-info');
+        const paginationEl = document.getElementById('inbox-pagination');
+
+        function getFilteredTasks() {
+            return tasks.filter((row) => {
+                const q = activeSearch.trim().toLowerCase();
+                const matchSearch = !q || [
+                    row.id_task,
+                    row.mitra,
+                    row.site_name,
+                    row.regional,
+                    row.sow_order,
+                    row.milestone,
+                    row.status,
+                ].some((v) => String(v ?? '').toLowerCase().includes(q));
+
+                const matchStatus = !activeStatus || String(row.status ?? '').toLowerCase() === activeStatus.toLowerCase();
+                const matchTipe = !activeTipe || String(row.mitra ?? '').toLowerCase() === activeTipe.toLowerCase();
+                const matchMilestone = !activeMilestone || String(row.milestone ?? '').toLowerCase() === activeMilestone.toLowerCase();
+                const matchSow = !activeSow || String(row.sow_order ?? '').toLowerCase() === activeSow.toLowerCase();
+
+                return matchSearch && matchStatus && matchTipe && matchMilestone && matchSow;
+            });
+        }
+
+        function renderDetailTask(task) {
+            selectedTaskId = task ? task.id_task : null;
+            document.getElementById('detail-id-task').textContent = task?.id_task || '-';
+            document.getElementById('detail-site-name').textContent = task?.site_name || '-';
+            document.getElementById('detail-mitra').textContent = task?.mitra || '-';
+            document.getElementById('detail-regional').textContent = task?.regional || '-';
+            document.getElementById('detail-sow').textContent = task?.sow_order || '-';
+            document.getElementById('detail-milestone').textContent = task?.milestone || '-';
+
+            const statusSelect = document.getElementById('update-status');
+            const catatanInput = document.getElementById('update-catatan');
+            if (statusSelect && task?.status) {
+                const matchOpt = Array.from(statusSelect.options).find(
+                    (o) => o.value.toLowerCase() === String(task.status).toLowerCase()
+                );
+                statusSelect.value = matchOpt ? matchOpt.value : 'Open';
+            }
+            if (catatanInput) {
+                catatanInput.value = task?.catatan ?? '';
+            }
+            document.getElementById('update-feedback').textContent = '';
+        }
+
+        function renderTable() {
+            const filtered = getFilteredTasks();
+            const isUnfiltered = !activeSearch && !activeStatus && !activeTipe && !activeMilestone && !activeSow;
+            const displayTotal = isUnfiltered && totalExternalCount > filtered.length
+                ? totalExternalCount
+                : filtered.length;
+
+            const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const start = (currentPage - 1) * perPage;
+            const slice = filtered.slice(start, start + perPage);
+
+            tbody.innerHTML = slice.length
+                ? slice.map((r) => `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-3 py-2.5 whitespace-nowrap font-medium text-slate-800">${r.id_task ?? '-'}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap">${r.mitra ?? '-'}</td>
+                        <td class="px-3 py-2.5 text-center">${r.site_name || '-'}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${r.regional ?? '-'}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${r.sow_order ?? '-'}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${r.ttd ?? '-'}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${r.milestone ?? '-'}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${r.status ?? '-'}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap text-center">
+                            <button
+                                type="button"
+                                data-task-id="${r.id_task ?? ''}"
+                                class="btn-detail rounded bg-[#0d6efd] px-3 py-1 text-xs font-medium text-white transition hover:bg-blue-600"
+                            >
+                                Detail
+                            </button>
+                        </td>
+                    </tr>
+                `).join('')
+                : `<tr><td colspan="9" class="px-3 py-6 text-center text-slate-400">Tidak ada data task ditemukan</td></tr>`;
+
+            const from = filtered.length === 0 ? 0 : start + 1;
+            const to = Math.min(start + perPage, filtered.length);
+            infoEl.textContent = `Menampilkan ${from}-${to} dari ${displayTotal} data`;
+
+            paginationEl.innerHTML = '';
+            const mkPageBtn = (label, page, disabled = false, active = false) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.innerHTML = label;
+                btn.disabled = disabled;
+                btn.className = `min-w-[28px] rounded border px-2 py-1 text-xs transition ${
+                    active
+                        ? 'border-[#0d6efd] bg-[#0d6efd] font-semibold text-white'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40'
+                }`;
+                btn.addEventListener('click', () => {
+                    currentPage = page;
+                    renderTable();
+                });
+                return btn;
+            };
+
+            paginationEl.appendChild(mkPageBtn('&laquo;', 1, currentPage === 1));
+            const maxVisible = 3;
+            for (let p = 1; p <= Math.min(totalPages, maxVisible); p++) {
+                paginationEl.appendChild(mkPageBtn(String(p), p, false, p === currentPage));
+            }
+            if (totalPages > maxVisible + 1) {
+                const dots = document.createElement('span');
+                dots.textContent = '...';
+                dots.className = 'px-1.5 text-slate-400';
+                paginationEl.appendChild(dots);
+            }
+            if (totalPages > maxVisible) {
+                paginationEl.appendChild(mkPageBtn(String(totalPages), totalPages, false, currentPage === totalPages));
+            }
+            paginationEl.appendChild(mkPageBtn('&raquo;', totalPages, currentPage === totalPages));
+
+            tbody.querySelectorAll('.btn-detail').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.taskId;
+                    const found = tasks.find((item) => String(item.id_task) === String(id));
+                    if (found) {
+                        renderDetailTask(found);
+                        document.getElementById('section-detail-task')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
+                });
+            });
+        }
+
+        document.getElementById('inbox-filter-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            activeSearch = document.getElementById('inbox-search')?.value ?? '';
+            activeStatus = document.getElementById('filter-status')?.value ?? '';
+            activeTipe = document.getElementById('filter-tipe')?.value ?? '';
+            activeMilestone = document.getElementById('filter-milestone')?.value ?? '';
+            activeSow = document.getElementById('filter-sow')?.value ?? '';
+            currentPage = 1;
+            renderTable();
+        });
+
+        document.getElementById('btn-refresh-inbox')?.addEventListener('click', () => {
+            const icon = document.getElementById('refresh-icon');
+            icon?.classList.add('animate-spin');
+            window.location.reload();
+        });
+
+        document.getElementById('update-task-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const feedback = document.getElementById('update-feedback');
+            if (!selectedTaskId) {
+                if (feedback) {
+                    feedback.className = 'text-[11px] font-medium text-amber-600';
+                    feedback.textContent = 'Pilih salah satu task dengan klik tombol Detail terlebih dahulu.';
+                }
+                return;
+            }
+
+            const newStatus = document.getElementById('update-status')?.value ?? 'Open';
+            const newCatatan = document.getElementById('update-catatan')?.value ?? '';
+
+            tasks = tasks.map((item) =>
+                String(item.id_task) === String(selectedTaskId)
+                    ? { ...item, status: newStatus, catatan: newCatatan }
+                    : item
+            );
+
+            renderTable();
+            if (feedback) {
+                feedback.className = 'text-[11px] font-medium text-emerald-600';
+                feedback.textContent = `Perubahan untuk ${selectedTaskId} tersimpan.`;
+            }
+        });
+
+        renderTable();
+    </script>
+</body>
+</html>
