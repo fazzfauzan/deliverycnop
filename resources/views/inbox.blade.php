@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>ServOps - Inbox Task</title>
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -94,7 +95,7 @@
                         <div class="hidden sm:block text-left leading-tight">
                             <div class="text-[11px] font-bold tracking-wide text-slate-800">{{ $displayName }}</div>
                             <div class="text-[10px] font-medium uppercase tracking-wider text-slate-400">
-                                {{ $loker }}
+                                {{ $subunit }} · {{ $loker }}
                             </div>
                         </div>
                     </div>
@@ -288,49 +289,83 @@
 
                     <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                         {{-- Kolom Kiri: Informasi Task --}}
-                        <div class="space-y-2.5 text-xs">
-                            <h4 class="font-semibold text-slate-800">Informasi Task</h4>
-                            <div class="grid grid-cols-3 gap-2 pt-1">
-                                <span class="font-semibold text-slate-700">ID Task</span>
-                                <span id="detail-id-task" class="col-span-2 text-slate-600">-</span>
-                            </div>
-                            <div class="grid grid-cols-3 gap-2">
-                                <span class="font-semibold text-slate-700">Site Name</span>
-                                <span id="detail-site-name" class="col-span-2 text-slate-600">-</span>
-                            </div>
-                            <div class="grid grid-cols-3 gap-2">
-                                <span class="font-semibold text-slate-700">Mitra</span>
-                                <span id="detail-mitra" class="col-span-2 text-slate-600">-</span>
-                            </div>
-                            <div class="grid grid-cols-3 gap-2">
-                                <span class="font-semibold text-slate-700">Regional</span>
-                                <span id="detail-regional" class="col-span-2 text-slate-600">-</span>
-                            </div>
-                            <div class="grid grid-cols-3 gap-2">
-                                <span class="font-semibold text-slate-700">SOW Order</span>
-                                <span id="detail-sow" class="col-span-2 text-slate-600">-</span>
-                            </div>
-                            <div class="grid grid-cols-3 gap-2">
-                                <span class="font-semibold text-slate-700">Milestone</span>
-                                <span id="detail-milestone" class="col-span-2 text-slate-600">-</span>
-                            </div>
+                        <div class="grid grid-cols-[150px_1fr] gap-y-2 text-xs">
+                            <span class="text-slate-500">ID Task</span>
+                            <span id="detail-id-task" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">{{ $labels['b'] ?? 'Kolom B' }}</span>
+                            <span id="detail-col-b" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">Site Name</span>
+                            <span id="detail-site-name" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">{{ $labels['c'] ?? 'Kolom C' }}</span>
+                            <span id="detail-col-c" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">Mitra</span>
+                            <span id="detail-mitra" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">{{ $labels['x'] ?? 'Kolom X' }}</span>
+                            <span id="detail-col-x" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">District</span>
+                            <span id="detail-regional" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">{{ $labels['z'] ?? 'Kolom Z' }}</span>
+                            <span id="detail-col-z" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">SOW Order</span>
+                            <span id="detail-sow-order" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">Milestone</span>
+                            <span id="detail-milestone" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">{{ $labels['k'] ?? 'Kolom K' }}</span>
+                            <span id="detail-col-k" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">{{ $labels['l'] ?? 'Kolom L' }}</span>
+                            <span id="detail-col-l" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">{{ $labels['m'] ?? 'Kolom M' }}</span>
+                            <span id="detail-col-m" class="font-medium text-slate-800">-</span>
+
+                            <span class="text-slate-500">{{ $labels['aw'] ?? 'Kolom AW' }}</span>
+                            <span id="detail-col-aw" class="font-medium text-slate-800">-</span>
+
                         </div>
 
                         {{-- Kolom Kanan: Update Task --}}
                         <form id="update-task-form" class="space-y-3 text-xs">
-                            <h4 class="font-semibold text-slate-800">Update Task</h4>
+                            <div class="flex items-center justify-between gap-2">
+                                <h4 class="font-semibold text-slate-800">Update Task</h4>
+                                <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                                    Status update by SO
+                                </span>
+                            </div>
 
                             <div>
                                 <label for="update-status" class="mb-1 block font-medium text-slate-700">Update Status</label>
                                 <select
                                     id="update-status"
-                                    class="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-[#0d6efd] focus:outline-none"
+                                    disabled
+                                    class="w-full cursor-not-allowed rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs text-slate-500 focus:border-[#0d6efd] focus:outline-none"
                                 >
                                     <option value="Open">Open</option>
                                     <option value="Issue">Issue</option>
                                     <option value="Confirmation">Confirmation</option>
                                     <option value="Closed">Closed</option>
                                 </select>
+                            </div>
+
+                            <div>
+                                <label for="history-detail-ax" class="mb-1 block font-medium text-slate-700">History Detail</label>
+                                <textarea
+                                    id="history-detail-ax"
+                                    rows="4"
+                                    readonly
+                                    placeholder="Belum ada history pada kolom AX..."
+                                    class="w-full cursor-default rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 focus:outline-none"
+                                ></textarea>
                             </div>
 
                             <div>
@@ -381,6 +416,7 @@
 
         const perPage = 10;
         let currentPage = 1;
+        let selectedTask = null;
         let selectedTaskId = null;
 
         let activeSearch = '';
@@ -404,6 +440,7 @@
                     row.sow_order,
                     row.milestone,
                     row.status,
+                    row.col_ax,
                 ].some((v) => String(v ?? '').toLowerCase().includes(q));
 
                 const matchStatus = !activeStatus || String(row.status ?? '').toLowerCase() === activeStatus.toLowerCase();
@@ -416,13 +453,29 @@
         }
 
         function renderDetailTask(task) {
+            selectedTask = task || null;
             selectedTaskId = task ? task.id_task : null;
-            document.getElementById('detail-id-task').textContent = task?.id_task || '-';
+            document.getElementById('detail-id-task').textContent   = task?.id_task   || '-';
             document.getElementById('detail-site-name').textContent = task?.site_name || '-';
-            document.getElementById('detail-mitra').textContent = task?.mitra || '-';
-            document.getElementById('detail-regional').textContent = task?.regional || '-';
-            document.getElementById('detail-sow').textContent = task?.sow_order || '-';
+            document.getElementById('detail-mitra').textContent     = task?.mitra     || '-';
+            document.getElementById('detail-regional').textContent  = task?.regional  || '-';
+            document.getElementById('detail-sow-order').textContent = task?.sow_order || '-';
             document.getElementById('detail-milestone').textContent = task?.milestone || '-';
+            document.getElementById('detail-col-b').textContent     = task?.col_b     || '-';
+            document.getElementById('detail-col-c').textContent     = task?.col_c     || '-';
+            document.getElementById('detail-col-k').textContent     = task?.col_k     || '-';
+            document.getElementById('detail-col-l').textContent     = task?.col_l     || '-';
+            document.getElementById('detail-col-m').textContent     = task?.col_m     || '-';
+            document.getElementById('detail-col-x').textContent     = task?.col_x     || '-';
+            document.getElementById('detail-col-z').textContent     = task?.col_z     || '-';
+            document.getElementById('detail-col-aw').textContent    = task?.col_aw    || '-';
+
+
+            const historyAxEl = document.getElementById('history-detail-ax');
+            if (historyAxEl) {
+                const rawAx = String(task?.col_ax ?? '').trim();
+                historyAxEl.value = (rawAx !== '' && rawAx !== '-') ? rawAx : '';
+            }
 
             const statusSelect = document.getElementById('update-status');
             const catatanInput = document.getElementById('update-catatan');
@@ -539,13 +592,15 @@
         document.getElementById('btn-refresh-inbox')?.addEventListener('click', () => {
             const icon = document.getElementById('refresh-icon');
             icon?.classList.add('animate-spin');
-            window.location.reload();
+            window.location.href = '{{ route('inbox') }}?refresh=1';
         });
 
-        document.getElementById('update-task-form')?.addEventListener('submit', (e) => {
+        document.getElementById('update-task-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             const feedback = document.getElementById('update-feedback');
-            if (!selectedTaskId) {
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+
+            if (!selectedTask) {
                 if (feedback) {
                     feedback.className = 'text-[11px] font-medium text-amber-600';
                     feedback.textContent = 'Pilih salah satu task dengan klik tombol Detail terlebih dahulu.';
@@ -553,19 +608,83 @@
                 return;
             }
 
-            const newStatus = document.getElementById('update-status')?.value ?? 'Open';
-            const newCatatan = document.getElementById('update-catatan')?.value ?? '';
+            const newCatatan = (document.getElementById('update-catatan')?.value ?? '').trim();
+            if (!newCatatan) {
+                if (feedback) {
+                    feedback.className = 'text-[11px] font-medium text-amber-600';
+                    feedback.textContent = 'Isian Catatan / Kendala tidak boleh kosong.';
+                }
+                return;
+            }
 
-            tasks = tasks.map((item) =>
-                String(item.id_task) === String(selectedTaskId)
-                    ? { ...item, status: newStatus, catatan: newCatatan }
-                    : item
-            );
-
-            renderTable();
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Menyimpan...';
+            }
             if (feedback) {
-                feedback.className = 'text-[11px] font-medium text-emerald-600';
-                feedback.textContent = `Perubahan untuk ${selectedTaskId} tersimpan.`;
+                feedback.className = 'text-[11px] font-medium text-slate-500';
+                feedback.textContent = 'Mengirim ke Google Sheet...';
+            }
+
+            try {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                const res = await fetch('{{ route('inbox.update-catatan') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({
+                        col_b: selectedTask.col_b ?? '',
+                        col_bk: selectedTask.col_bk ?? '',
+                        catatan: newCatatan,
+                    }),
+                });
+
+                const data = await res.json();
+
+                if (!res.ok || !data.success) {
+                    if (feedback) {
+                        feedback.className = 'text-[11px] font-medium text-red-600';
+                        feedback.textContent = data.message || 'Gagal menyimpan catatan ke Google Sheet.';
+                    }
+                    return;
+                }
+
+                const updatedAx = data.updated_ax ?? newCatatan;
+                tasks = tasks.map((item) =>
+                    String(item.col_b) === String(selectedTask.col_b)
+                        ? { ...item, col_ax: updatedAx, catatan: '' }
+                        : item
+                );
+
+                selectedTask = { ...selectedTask, col_ax: updatedAx, catatan: '' };
+
+                const historyAxEl = document.getElementById('history-detail-ax');
+                if (historyAxEl) {
+                    historyAxEl.value = updatedAx || '';
+                }
+
+                const catatanInput = document.getElementById('update-catatan');
+                if (catatanInput) catatanInput.value = '';
+
+                renderTable();
+
+                if (feedback) {
+                    feedback.className = 'text-[11px] font-medium text-emerald-600';
+                    feedback.textContent = data.message || 'Catatan berhasil disimpan ke Google Sheet.';
+                }
+            } catch (err) {
+                if (feedback) {
+                    feedback.className = 'text-[11px] font-medium text-red-600';
+                    feedback.textContent = 'Gagal terhubung ke server.';
+                }
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Simpan Perubahan';
+                }
             }
         });
 

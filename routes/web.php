@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -21,9 +22,10 @@ Route::middleware('sheet.auth')->group(function () {
         $url = config('services.google_sheet.dashboard_url') ?: env('GOOGLE_SHEET_DASHBOARD_URL');
 
         $defaultLabels = [
-            'b' => 'B', 'd' => 'D', 'f' => 'F', 'h' => 'H', 'i' => 'I',
-            'm' => 'M', 'n' => 'N', 'o' => 'O', 'y' => 'Y', 'au' => 'AU',
-            'av' => 'AV', 'ax' => 'AX', 'az' => 'AZ',
+            'b' => 'B', 'c' => 'C', 'd' => 'D', 'f' => 'F', 'h' => 'H', 'i' => 'I',
+            'k' => 'K', 'l' => 'L', 'm' => 'M', 'n' => 'N', 'o' => 'O',
+            'x' => 'X', 'y' => 'Y', 'z' => 'Z', 'au' => 'AU', 'av' => 'AV',
+            'aw' => 'AW', 'ax' => 'AX', 'az' => 'AZ', 'bk' => 'BK',
         ];
 
         $default = [
@@ -163,9 +165,10 @@ Route::middleware('sheet.auth')->group(function () {
         $details       = $dashboardData['details'] ?? [];
 
         $defaultLabels = [
-            'b' => 'B', 'd' => 'D', 'f' => 'F', 'h' => 'H', 'i' => 'I',
-            'm' => 'M', 'n' => 'N', 'o' => 'O', 'y' => 'Y', 'au' => 'AU',
-            'av' => 'AV', 'ax' => 'AX', 'az' => 'AZ',
+            'b' => 'B', 'c' => 'C', 'd' => 'D', 'f' => 'F', 'h' => 'H', 'i' => 'I',
+            'k' => 'K', 'l' => 'L', 'm' => 'M', 'n' => 'N', 'o' => 'O',
+            'x' => 'X', 'y' => 'Y', 'z' => 'Z', 'au' => 'AU', 'av' => 'AV',
+            'aw' => 'AW', 'ax' => 'AX', 'az' => 'AZ', 'bk' => 'BK',
         ];
 
         $columnLabels = array_merge(
@@ -231,6 +234,16 @@ Route::middleware('sheet.auth')->group(function () {
                 'ttd'       => $row['n'] ?? '-',
                 'milestone' => $row['o'] ?? '-',
                 'status'    => $row['av'] ?? '-',
+                'col_b'     => $row['b'] ?? '-',
+                'col_c'     => $row['c'] ?? '-',
+                'col_k'     => $row['k'] ?? '-',
+                'col_l'     => $row['l'] ?? '-',
+                'col_m'     => $row['m'] ?? '-',
+                'col_x'     => $row['x'] ?? '-',
+                'col_z'     => $row['z'] ?? '-',
+                'col_aw'    => $row['aw'] ?? '-',
+                'col_ax'    => $row['ax'] ?? '-',
+                'col_bk'    => $row['bk'] ?? '-',
                 'catatan'   => '',
             ];
         })->values()->all();
@@ -247,5 +260,70 @@ Route::middleware('sheet.auth')->group(function () {
         ]);
     })->name('inbox');
 
+    Route::post('/inbox/update-catatan', function (Request $request) {
+        $validated = $request->validate([
+            'col_b'   => ['required', 'string'],
+            'col_bk'  => ['required', 'string'],
+            'catatan' => ['required', 'string'],
+        ]);
+
+        $url = config('services.google_sheet.dashboard_url') ?: env('GOOGLE_SHEET_DASHBOARD_URL');
+        if (! $url) {
+            return response()->json([
+                'success' => false,
+                'message' => 'URL Google Sheet belum dikonfigurasi.',
+            ], 500);
+        }
+
+        try {
+            $response = Http::withoutVerifying()
+                ->withOptions(['allow_redirects' => true])
+                ->timeout(45)
+                ->asJson()
+                ->post($url, [
+                    'col_b'   => trim($validated['col_b']),
+                    'col_bk'  => trim($validated['col_bk']),
+                    'catatan' => trim($validated['catatan']),
+                ]);
+
+            $json = $response->json();
+
+            if (! $response->successful() || ! is_array($json) || ! ($json['success'] ?? false)) {
+                $msg = is_array($json) && ! empty($json['message'])
+                    ? $json['message']
+                    : 'Gagal mengirim catatan ke Google Sheet.';
+
+                Log::error('Update Catatan Google Sheet gagal', [
+                    'status' => $response->status(),
+                    'body'   => substr($response->body(), 0, 500),
+                ]);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                ], 422);
+            }
+
+            $user  = session('sheet_user', []);
+            $loker = strtoupper(trim((string) ($user['loker'] ?? 'AREA'))) ?: 'AREA';
+            Cache::forget("sheet_dashboard_data_{$loker}");
+
+            return response()->json([
+                'success'      => true,
+                'message'      => $json['message'] ?? 'Catatan berhasil disimpan ke kolom AX Google Sheet.',
+                'target_sheet' => $json['target_sheet'] ?? null,
+                'updated_ax'   => $json['updated_ax'] ?? null,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Update Catatan Exception: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan koneksi saat menyimpan catatan.',
+            ], 500);
+        }
+    })->name('inbox.update-catatan');
+
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+
 });
