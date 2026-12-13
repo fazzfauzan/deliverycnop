@@ -17,16 +17,40 @@ Route::get('/login', [LoginController::class, 'create'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])->name('login.store');
 
 Route::middleware('sheet.auth')->group(function () {
-    $fetchSheetDashboardData = function (string $loker, bool $forceRefresh = false): array {
+    $allMappedColumns = [
+        'b', 'c', 'd', 'f', 'g', 'h', 'i', 'k', 'l', 'm', 'n', 'o',
+        'x', 'y', 'z', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'ag', 'ah',
+        'ai', 'aj', 'ak', 'al', 'am', 'ao', 'ap', 'au', 'av', 'aw', 'ax',
+        'az', 'bk', 'bl', 'bm', 'bn', 'bo', 'bp', 'bq', 'br', 'bs', 'bt',
+        'bu', 'bv',
+    ];
+
+    $soAreaViewColumns = [
+        'b', 'c', 'd', 'f', 'g', 'h', 'i', 'k', 'l', 'm', 'n', 'o',
+        'x', 'y', 'z', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'ag', 'ah',
+        'ai', 'aj', 'ak', 'al', 'am', 'ao', 'ap', 'au', 'av', 'aw', 'ax',
+        'bk', 'bl', 'bm', 'bn', 'bo', 'bp', 'bq', 'br', 'bs', 'bt', 'bu', 'bv',
+    ];
+
+    $soAreaEditableColumns = [
+        'x', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'ag', 'ah', 'ai', 'aj',
+        'ak', 'al', 'am', 'ao', 'ap', 'au', 'aw',
+        'bl', 'bm', 'bn', 'bo', 'bp', 'bq', 'br', 'bs', 'bt', 'bu', 'bv',
+    ];
+
+    $buildDefaultLabels = function () use ($allMappedColumns): array {
+        $labels = [];
+        foreach ($allMappedColumns as $col) {
+            $labels[$col] = strtoupper($col);
+        }
+        return $labels;
+    };
+
+    $fetchSheetDashboardData = function (string $loker, bool $forceRefresh = false) use ($buildDefaultLabels): array {
         $loker = strtoupper(trim($loker)) ?: 'AREA';
         $url = config('services.google_sheet.dashboard_url') ?: env('GOOGLE_SHEET_DASHBOARD_URL');
 
-        $defaultLabels = [
-            'b' => 'B', 'c' => 'C', 'd' => 'D', 'f' => 'F', 'h' => 'H', 'i' => 'I',
-            'k' => 'K', 'l' => 'L', 'm' => 'M', 'n' => 'N', 'o' => 'O',
-            'x' => 'X', 'y' => 'Y', 'z' => 'Z', 'au' => 'AU', 'av' => 'AV',
-            'aw' => 'AW', 'ax' => 'AX', 'az' => 'AZ', 'bk' => 'BK',
-        ];
+        $defaultLabels = $buildDefaultLabels();
 
         $default = [
             'summary' => [
@@ -155,7 +179,13 @@ Route::middleware('sheet.auth')->group(function () {
         ]);
     })->name('dashboard');
 
-    Route::get('/inbox', function () use ($fetchSheetDashboardData) {
+    Route::get('/inbox', function () use (
+        $fetchSheetDashboardData,
+        $buildDefaultLabels,
+        $allMappedColumns,
+        $soAreaViewColumns,
+        $soAreaEditableColumns
+    ) {
         $user    = session('sheet_user', []);
         $subunit = strtoupper(trim((string) ($user['subunit'] ?? '')));
         $loker   = strtoupper(trim((string) ($user['loker'] ?? 'AREA'))) ?: 'AREA';
@@ -164,14 +194,8 @@ Route::middleware('sheet.auth')->group(function () {
         $dashboardData = $fetchSheetDashboardData($loker, $forceRefresh);
         $details       = $dashboardData['details'] ?? [];
 
-        $defaultLabels = [
-            'b' => 'B', 'c' => 'C', 'd' => 'D', 'f' => 'F', 'h' => 'H', 'i' => 'I',
-            'k' => 'K', 'l' => 'L', 'm' => 'M', 'n' => 'N', 'o' => 'O',
-            'x' => 'X', 'y' => 'Y', 'z' => 'Z', 'au' => 'AU', 'av' => 'AV',
-            'aw' => 'AW', 'ax' => 'AX', 'az' => 'AZ', 'bk' => 'BK',
-        ];
-
-        $columnLabels = array_merge(
+        $defaultLabels = $buildDefaultLabels();
+        $columnLabels  = array_merge(
             $defaultLabels,
             is_array($dashboardData['column_labels'] ?? null) ? $dashboardData['column_labels'] : []
         );
@@ -224,8 +248,8 @@ Route::middleware('sheet.auth')->group(function () {
             return true;
         })->values();
 
-        $tasks = $filteredRows->map(function ($row) {
-            return [
+        $tasks = $filteredRows->map(function ($row) use ($allMappedColumns) {
+            $mapped = [
                 'id_task'   => $row['d'] ?? '-',
                 'mitra'     => $row['az'] ?? '-',
                 'site_name' => ($row['f'] ?? '-') !== '-' ? $row['f'] : '',
@@ -234,18 +258,14 @@ Route::middleware('sheet.auth')->group(function () {
                 'ttd'       => $row['n'] ?? '-',
                 'milestone' => $row['o'] ?? '-',
                 'status'    => $row['av'] ?? '-',
-                'col_b'     => $row['b'] ?? '-',
-                'col_c'     => $row['c'] ?? '-',
-                'col_k'     => $row['k'] ?? '-',
-                'col_l'     => $row['l'] ?? '-',
-                'col_m'     => $row['m'] ?? '-',
-                'col_x'     => $row['x'] ?? '-',
-                'col_z'     => $row['z'] ?? '-',
-                'col_aw'    => $row['aw'] ?? '-',
-                'col_ax'    => $row['ax'] ?? '-',
-                'col_bk'    => $row['bk'] ?? '-',
                 'catatan'   => '',
             ];
+
+            foreach ($allMappedColumns as $colKey) {
+                $mapped['col_' . $colKey] = $row[$colKey] ?? '-';
+            }
+
+            return $mapped;
         })->values()->all();
 
         $totalCount = $allowedAz !== null || $requiredZ !== null
@@ -253,19 +273,58 @@ Route::middleware('sheet.auth')->group(function () {
             : (int) ($dashboardData['summary']['total_task'] ?? count($tasks));
 
         return view('inbox', [
-            'user'          => $user,
-            'tasks'         => $tasks,
-            'total_count'   => $totalCount,
-            'column_labels' => $columnLabels,
+            'user'                  => $user,
+            'tasks'                 => $tasks,
+            'total_count'           => $totalCount,
+            'column_labels'         => $columnLabels,
+            'is_so_area'            => ($subunit === 'SO' && $loker === 'AREA'),
+            'so_area_columns'       => $soAreaViewColumns,
+            'so_area_editable_cols' => $soAreaEditableColumns,
         ]);
     })->name('inbox');
 
-    Route::post('/inbox/update-catatan', function (Request $request) {
-        $validated = $request->validate([
-            'col_b'   => ['required', 'string'],
-            'col_bk'  => ['required', 'string'],
-            'catatan' => ['required', 'string'],
-        ]);
+    Route::post('/inbox/update-catatan', function (Request $request) use ($soAreaEditableColumns) {
+        $mode = trim((string) $request->input('mode', 'catatan'));
+
+        if ($mode === 'so_area_update') {
+            $validated = $request->validate([
+                'col_b'     => ['required', 'string'],
+                'col_bk'    => ['nullable', 'string'],
+                'fields'    => ['required', 'array'],
+                'status_av' => ['nullable', 'string'],
+                'catatan'   => ['nullable', 'string'],
+            ]);
+
+            $filteredFields = [];
+            foreach ($validated['fields'] as $key => $val) {
+                $normalizedKey = strtolower(trim((string) $key));
+                if (in_array($normalizedKey, $soAreaEditableColumns, true)) {
+                    $filteredFields[$normalizedKey] = trim((string) ($val ?? ''));
+                }
+            }
+
+            $postPayload = [
+                'mode'      => 'so_area_update',
+                'col_b'     => trim($validated['col_b']),
+                'col_bk'    => trim((string) ($validated['col_bk'] ?? '')),
+                'fields'    => $filteredFields,
+                'status_av' => trim((string) ($validated['status_av'] ?? '')),
+                'catatan'   => trim((string) ($validated['catatan'] ?? '')),
+            ];
+        } else {
+            $validated = $request->validate([
+                'col_b'   => ['required', 'string'],
+                'col_bk'  => ['required', 'string'],
+                'catatan' => ['required', 'string'],
+            ]);
+
+            $postPayload = [
+                'mode'    => 'catatan',
+                'col_b'   => trim($validated['col_b']),
+                'col_bk'  => trim($validated['col_bk']),
+                'catatan' => trim($validated['catatan']),
+            ];
+        }
 
         $url = config('services.google_sheet.dashboard_url') ?: env('GOOGLE_SHEET_DASHBOARD_URL');
         if (! $url) {
@@ -280,20 +339,17 @@ Route::middleware('sheet.auth')->group(function () {
                 ->withOptions(['allow_redirects' => true])
                 ->timeout(45)
                 ->asJson()
-                ->post($url, [
-                    'col_b'   => trim($validated['col_b']),
-                    'col_bk'  => trim($validated['col_bk']),
-                    'catatan' => trim($validated['catatan']),
-                ]);
+                ->post($url, $postPayload);
 
             $json = $response->json();
 
             if (! $response->successful() || ! is_array($json) || ! ($json['success'] ?? false)) {
                 $msg = is_array($json) && ! empty($json['message'])
                     ? $json['message']
-                    : 'Gagal mengirim catatan ke Google Sheet.';
+                    : 'Gagal mengirim pembaruan ke Google Sheet.';
 
-                Log::error('Update Catatan Google Sheet gagal', [
+                Log::error('Update Google Sheet gagal', [
+                    'mode'   => $mode,
                     'status' => $response->status(),
                     'body'   => substr($response->body(), 0, 500),
                 ]);
@@ -309,21 +365,24 @@ Route::middleware('sheet.auth')->group(function () {
             Cache::forget("sheet_dashboard_data_{$loker}");
 
             return response()->json([
-                'success'      => true,
-                'message'      => $json['message'] ?? 'Catatan berhasil disimpan ke kolom AX Google Sheet.',
-                'target_sheet' => $json['target_sheet'] ?? null,
-                'updated_ax'   => $json['updated_ax'] ?? null,
+                'success'        => true,
+                'message'        => $json['message'] ?? 'Perubahan berhasil disimpan ke Google Sheet.',
+                'target_sheet'   => $json['target_sheet'] ?? null,
+                'updated_av'     => $json['updated_av'] ?? null,
+                'updated_ax'     => $json['updated_ax'] ?? null,
+                'updated_fields' => $json['updated_fields'] ?? null,
             ]);
         } catch (\Throwable $e) {
-            Log::error('Update Catatan Exception: ' . $e->getMessage());
+            Log::error('Update Google Sheet Exception: ' . $e->getMessage(), [
+                'mode' => $mode,
+            ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Terjadi kesalahan koneksi saat menyimpan catatan.',
+                'message' => 'Terjadi kesalahan koneksi saat menyimpan perubahan.',
             ], 500);
         }
     })->name('inbox.update-catatan');
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
-
 });

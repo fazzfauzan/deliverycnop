@@ -19,9 +19,130 @@
 @php
     $sheetUser = $user ?? session('sheet_user', []);
     $displayName = strtoupper($sheetUser['name'] ?? ($sheetUser['username'] ?? 'FAZZ FAUZAN RAZZAQ'));
-    $subunit = strtoupper($sheetUser['subunit'] ?? 'MBB');
-    $loker = strtoupper($sheetUser['loker'] ?? 'MSOAREA2');
+    $subunit = strtoupper(trim((string) ($sheetUser['subunit'] ?? 'MBB')));
+    $loker = strtoupper(trim((string) ($sheetUser['loker'] ?? 'MSOAREA2')));
     $labels = $column_labels ?? [];
+
+    $isSoArea = (bool) ($is_so_area ?? ($subunit === 'SO' && $loker === 'AREA'));
+
+    $soAreaCols = $so_area_columns ?? [
+        'b', 'c', 'd', 'f', 'g', 'h', 'i', 'k', 'l', 'm', 'n', 'o',
+        'x', 'y', 'z', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'ag', 'ah',
+        'ai', 'aj', 'ak', 'al', 'am', 'ao', 'ap', 'au', 'av', 'aw', 'ax',
+        'bk', 'bl', 'bm', 'bn', 'bo', 'bp', 'bq', 'br', 'bs', 'bt', 'bu', 'bv',
+    ];
+
+    $blockedUpdateCols = ['ao', 'ap', 'bk', 'bs', 'bt'];
+
+    $soAreaEditableCols = array_values(array_diff(
+        $so_area_editable_cols ?? [
+            'x', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'ag', 'ah', 'ai', 'aj',
+            'ak', 'al', 'am', 'au', 'aw',
+            'bl', 'bm', 'bn', 'bo', 'bp', 'bq', 'br', 'bu', 'bv',
+        ],
+        $blockedUpdateCols
+    ));
+
+    $oltTypeOptions = [
+        'MA5694',
+        'F939',
+        'F839',
+        'F929',
+        'F829',
+        'AN5161',
+        'AN5261',
+    ];
+
+    $soAreaSelectOptions = [
+        'aa' => [
+            '10. L0 - Ready',
+            '11. L1 - Ready',
+            '12. L2 - Ready',
+            '13. L3 - OA Confirmation',
+            '14. On Air',
+            '14. On Air (Tag)',
+        ],
+        'ah' => $oltTypeOptions,
+        'aj' => [
+            'N+1',
+            'N+2',
+            'N+3',
+            'N+4',
+        ],
+        'ak' => [
+            'OK',
+            'NOK',
+        ],
+        'al' => [
+            'Fajar',
+            'Feti',
+            'Hanif',
+            'Reji',
+            'Renna',
+            'Sinta',
+            'Sukron',
+        ],
+        'aw' => [
+            'Need QE/Repair',
+            'High Comcase Site',
+            'Need JT',
+            'Material Accesories',
+            'Others',
+            'Switch 1GE',
+            'Switch 10GE 24 Port',
+            'ONT 1GE',
+            'High Comcase Transport',
+            'Wait Site RFI',
+        ],
+        'bl' => [
+            'ONT',
+            'Direct Metro',
+            'GPON P2P',
+            'L2Switch',
+            'FO TSEL',
+            'Radio',
+            'Radio TSEL',
+        ],
+        'bm' => [
+            'Yes',
+            'No',
+        ],
+        'bn' => $oltTypeOptions,
+        'bo' => [
+            'GPON',
+            'XGSPON',
+        ],
+        'bp' => [
+            '1G',
+            '10G',
+            '>10g',
+        ],
+        'bq' => [
+            '1G',
+            '10G',
+        ],
+        'br' => [
+            '1G',
+            '10G',
+        ],
+    ];
+
+    $getHeaderLabel = function (string $colKey, string $fallback = '') use ($labels): string {
+        $val = trim((string) ($labels[$colKey] ?? ''));
+        if ($val !== '') {
+            return $val;
+        }
+        return $fallback !== '' ? $fallback : strtoupper($colKey);
+    };
+
+    $allLabelMap = $labels;
+    foreach (array_merge($soAreaCols, $soAreaEditableCols, ['av', 'ax', 'd', 'az', 'f', 'y', 'h', 'n', 'o']) as $k) {
+        if (!isset($allLabelMap[$k]) || trim((string) $allLabelMap[$k]) === '') {
+            $allLabelMap[$k] = strtoupper($k);
+        }
+    }
+    $allLabelMap['status_av'] = $getHeaderLabel('av', 'Status (AV)');
+    $allLabelMap['catatan'] = $getHeaderLabel('ax', 'Catatan / Kendala (AX)');
 @endphp
 <body class="min-h-screen bg-[#f4f6f9] text-slate-800">
     <div class="flex min-h-screen w-full">
@@ -168,7 +289,7 @@
 
                         {{-- Status --}}
                         <div class="md:col-span-2">
-                            <label for="filter-status" class="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+                            <label for="filter-status" class="mb-1 block text-xs font-semibold text-slate-700">{{ $getHeaderLabel('av', 'Status') }}</label>
                             <select
                                 id="filter-status"
                                 class="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#0d6efd] focus:outline-none"
@@ -183,7 +304,7 @@
 
                         {{-- Tipe --}}
                         <div class="md:col-span-2">
-                            <label for="filter-tipe" class="mb-1 block text-xs font-semibold text-slate-700">Tipe</label>
+                            <label for="filter-tipe" class="mb-1 block text-xs font-semibold text-slate-700">{{ $getHeaderLabel('az', 'Tipe') }}</label>
                             <select
                                 id="filter-tipe"
                                 class="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#0d6efd] focus:outline-none"
@@ -191,12 +312,14 @@
                                 <option value="">Semua Tipe</option>
                                 <option value="TA FFM">TA FFM</option>
                                 <option value="SQUAT">SQUAT</option>
+                                <option value="MBB/SO">MBB/SO</option>
+                                <option value="SO">SO</option>
                             </select>
                         </div>
 
                         {{-- Milestone --}}
                         <div class="md:col-span-2">
-                            <label for="filter-milestone" class="mb-1 block text-xs font-semibold text-slate-700">Milestone</label>
+                            <label for="filter-milestone" class="mb-1 block text-xs font-semibold text-slate-700">{{ $getHeaderLabel('o', 'Milestone') }}</label>
                             <select
                                 id="filter-milestone"
                                 class="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#0d6efd] focus:outline-none"
@@ -211,7 +334,7 @@
                         {{-- SOW Order + Tombol Filter --}}
                         <div class="md:col-span-2 flex items-end gap-2">
                             <div class="flex-1">
-                                <label for="filter-sow" class="mb-1 block text-xs font-semibold text-slate-700">SOW Order</label>
+                                <label for="filter-sow" class="mb-1 block text-xs font-semibold text-slate-700">{{ $getHeaderLabel('h', 'SOW Order') }}</label>
                                 <select
                                     id="filter-sow"
                                     class="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700 focus:border-[#0d6efd] focus:outline-none"
@@ -262,14 +385,14 @@
                         <table class="w-full border-collapse text-left text-xs">
                             <thead>
                                 <tr class="border-y border-slate-200 bg-slate-50/70 font-semibold text-slate-700">
-                                    <th class="px-3 py-2.5 whitespace-nowrap">{{ ($labels['d'] ?? '') !== '' ? $labels['d'] : 'D' }}</th>
-                                    <th class="px-3 py-2.5 whitespace-nowrap">{{ ($labels['az'] ?? '') !== '' ? $labels['az'] : 'AZ' }}</th>
-                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['f'] ?? '') !== '' ? $labels['f'] : 'F' }}</th>
-                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['y'] ?? '') !== '' ? $labels['y'] : 'Y' }}</th>
-                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['h'] ?? '') !== '' ? $labels['h'] : 'H' }}</th>
-                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['n'] ?? '') !== '' ? $labels['n'] : 'N' }}</th>
-                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['o'] ?? '') !== '' ? $labels['o'] : 'O' }}</th>
-                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ ($labels['av'] ?? '') !== '' ? $labels['av'] : 'AV' }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap">{{ $getHeaderLabel('d', 'D') }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap">{{ $getHeaderLabel('az', 'AZ') }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ $getHeaderLabel('f', 'F') }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ $getHeaderLabel('y', 'Y') }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ $getHeaderLabel('h', 'H') }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ $getHeaderLabel('n', 'N') }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ $getHeaderLabel('o', 'O') }}</th>
+                                    <th class="px-3 py-2.5 whitespace-nowrap text-center">{{ $getHeaderLabel('av', 'AV') }}</th>
                                     <th class="px-3 py-2.5 whitespace-nowrap text-center">Action</th>
                                 </tr>
                             </thead>
@@ -287,110 +410,294 @@
                 <section id="section-detail-task" class="rounded-lg border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
                     <h3 class="mb-4 text-sm font-bold text-slate-900">Detail Task</h3>
 
-                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                        {{-- Kolom Kiri: Informasi Task --}}
-                        <div class="grid grid-cols-[150px_1fr] gap-y-2 text-xs">
-                            <span class="text-slate-500">ID Task</span>
-                            <span id="detail-id-task" class="font-medium text-slate-800">-</span>
+                    @if ($isSoArea)
+                        {{-- MODE KHUSUS LOGIN: SUBUNIT = SO & LOKER = AREA --}}
+                        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                            {{-- Kolom Kiri: Detail Task SO AREA --}}
+                            <div>
+                                <div class="mb-2.5 flex items-center justify-between">
+                                    <h4 class="text-xs font-semibold text-slate-800">Informasi Task (SO AREA)</h4>
+                                    <span class="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                                        SO · AREA
+                                    </span>
+                                </div>
+                                <div class="grid max-h-[540px] grid-cols-[175px_1fr] gap-y-2 overflow-y-auto rounded border border-slate-100 bg-slate-50/40 p-3 text-xs">
+                                    @foreach ($soAreaCols as $colKey)
+                                        <span class="text-slate-500">{{ $getHeaderLabel($colKey) }}</span>
+                                        <span id="so-detail-{{ $colKey }}" class="font-medium text-slate-800 break-words">-</span>
+                                    @endforeach
+                                </div>
+                            </div>
 
-                            <span class="text-slate-500">{{ $labels['b'] ?? 'Kolom B' }}</span>
-                            <span id="detail-col-b" class="font-medium text-slate-800">-</span>
+                            {{-- Kolom Kanan: Update Status (AV), Catatan Kendala (AX), dan Inputan Edit SO AREA --}}
+                            <form id="so-area-update-form" class="space-y-3 text-xs">
+                                <div class="flex items-center justify-between gap-2">
+                                    <h4 class="font-semibold text-slate-800">Update Data Task (SO AREA)</h4>
+                                    <span id="so-selected-badge" class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                                        Belum ada task dipilih
+                                    </span>
+                                </div>
 
-                            <span class="text-slate-500">Site Name</span>
-                            <span id="detail-site-name" class="font-medium text-slate-800">-</span>
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label for="so-update-status-av" class="mb-1 block font-medium text-slate-700">
+                                            Update Status ({{ $getHeaderLabel('av', 'AV') }})
+                                        </label>
+                                        <select
+                                            id="so-update-status-av"
+                                            name="status_av"
+                                            class="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#0d6efd] focus:outline-none"
+                                        >
+                                            <option value="Open">Open</option>
+                                            <option value="Issue">Issue</option>
+                                            <option value="Confirmation">Confirmation</option>
+                                            <option value="Closed">Closed</option>
+                                        </select>
+                                    </div>
 
-                            <span class="text-slate-500">{{ $labels['c'] ?? 'Kolom C' }}</span>
-                            <span id="detail-col-c" class="font-medium text-slate-800">-</span>
+                                    <div>
+                                        <label for="so-history-detail-ax" class="mb-1 block font-medium text-slate-700">
+                                            History Detail ({{ $getHeaderLabel('ax', 'AX') }})
+                                        </label>
+                                        <textarea
+                                            id="so-history-detail-ax"
+                                            rows="2"
+                                            readonly
+                                            placeholder="Belum ada history pada task ini"
+                                            class="w-full cursor-default rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
+                                        ></textarea>
+                                    </div>
+                                </div>
 
-                            <span class="text-slate-500">Mitra</span>
-                            <span id="detail-mitra" class="font-medium text-slate-800">-</span>
+                                <div>
+                                    <label for="so-update-catatan-ax" class="mb-1 block font-medium text-slate-700">
+                                        Catatan / Kendala ({{ $getHeaderLabel('ax', 'AX') }})
+                                    </label>
+                                    <textarea
+                                        id="so-update-catatan-ax"
+                                        name="catatan"
+                                        rows="2"
+                                        placeholder="Tuliskan catatan atau kendala task (opsional)..."
+                                        class="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#0d6efd] focus:outline-none"
+                                    ></textarea>
+                                </div>
 
-                            <span class="text-slate-500">{{ $labels['x'] ?? 'Kolom X' }}</span>
-                            <span id="detail-col-x" class="font-medium text-slate-800">-</span>
+                                <div class="grid max-h-[300px] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                                    @foreach ($soAreaEditableCols as $editKey)
+                                        @php
+                                            $fieldLabel = $getHeaderLabel($editKey);
+                                        @endphp
+                                        <div>
+                                            <label for="so-edit-{{ $editKey }}" class="mb-1 block font-medium text-slate-700">
+                                                {{ $fieldLabel }}
+                                            </label>
+                                            @if (isset($soAreaSelectOptions[$editKey]))
+                                                <select
+                                                    id="so-edit-{{ $editKey }}"
+                                                    name="{{ $editKey }}"
+                                                    class="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#0d6efd] focus:outline-none"
+                                                >
+                                                    <option value="">-- Pilih {{ $fieldLabel }} --</option>
+                                                    @foreach ($soAreaSelectOptions[$editKey] as $opt)
+                                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                                    @endforeach
+                                                </select>
+                                            @elseif ($editKey === 'au')
+                                                <input
+                                                    id="so-edit-au"
+                                                    name="au"
+                                                    type="date"
+                                                    class="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#0d6efd] focus:outline-none"
+                                                >
+                                            @else
+                                                <input
+                                                    id="so-edit-{{ $editKey }}"
+                                                    name="{{ $editKey }}"
+                                                    type="text"
+                                                    placeholder="Isi {{ $fieldLabel }}..."
+                                                    class="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#0d6efd] focus:outline-none"
+                                                >
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
 
-                            <span class="text-slate-500">District</span>
-                            <span id="detail-regional" class="font-medium text-slate-800">-</span>
-
-                            <span class="text-slate-500">{{ $labels['z'] ?? 'Kolom Z' }}</span>
-                            <span id="detail-col-z" class="font-medium text-slate-800">-</span>
-
-                            <span class="text-slate-500">SOW Order</span>
-                            <span id="detail-sow-order" class="font-medium text-slate-800">-</span>
-
-                            <span class="text-slate-500">Milestone</span>
-                            <span id="detail-milestone" class="font-medium text-slate-800">-</span>
-
-                            <span class="text-slate-500">{{ $labels['k'] ?? 'Kolom K' }}</span>
-                            <span id="detail-col-k" class="font-medium text-slate-800">-</span>
-
-                            <span class="text-slate-500">{{ $labels['l'] ?? 'Kolom L' }}</span>
-                            <span id="detail-col-l" class="font-medium text-slate-800">-</span>
-
-                            <span class="text-slate-500">{{ $labels['m'] ?? 'Kolom M' }}</span>
-                            <span id="detail-col-m" class="font-medium text-slate-800">-</span>
-
-                            <span class="text-slate-500">{{ $labels['aw'] ?? 'Kolom AW' }}</span>
-                            <span id="detail-col-aw" class="font-medium text-slate-800">-</span>
-
+                                <div class="flex items-center gap-2 pt-1">
+                                    <button
+                                        type="submit"
+                                        class="rounded bg-[#0d6efd] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+                                    >
+                                        Simpan Perubahan
+                                    </button>
+                                    <span id="so-update-feedback" class="text-[11px] font-medium text-emerald-600"></span>
+                                </div>
+                            </form>
                         </div>
+                    @else
+                        {{-- MODE STANDAR (SELAIN SO & AREA) --}}
+                        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                            {{-- Kolom Kiri: Informasi Task --}}
+                            <div class="grid grid-cols-[150px_1fr] gap-y-2 text-xs">
+                                <span class="text-slate-500">{{ $getHeaderLabel('d', 'ID Task') }}</span>
+                                <span id="detail-id-task" class="font-medium text-slate-800">-</span>
 
-                        {{-- Kolom Kanan: Update Task --}}
-                        <form id="update-task-form" class="space-y-3 text-xs">
-                            <div class="flex items-center justify-between gap-2">
-                                <h4 class="font-semibold text-slate-800">Update Task</h4>
-                                <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-                                    Status update by SO
-                                </span>
+                                <span class="text-slate-500">{{ $getHeaderLabel('b', 'Uniq ID') }}</span>
+                                <span id="detail-col-b" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('f', 'Site Name') }}</span>
+                                <span id="detail-site-name" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('c', 'Order Date') }}</span>
+                                <span id="detail-col-c" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('az', 'Mitra') }}</span>
+                                <span id="detail-mitra" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('x', 'STO') }}</span>
+                                <span id="detail-col-x" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('y', 'District') }}</span>
+                                <span id="detail-regional" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('z', 'Region') }}</span>
+                                <span id="detail-col-z" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('h', 'SOW Order') }}</span>
+                                <span id="detail-sow-order" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('o', 'Milestone') }}</span>
+                                <span id="detail-milestone" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('k', 'Lat') }}</span>
+                                <span id="detail-col-k" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('l', 'Long') }}</span>
+                                <span id="detail-col-l" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('m', 'BW Order') }}</span>
+                                <span id="detail-col-m" class="font-medium text-slate-800">-</span>
+
+                                <span class="text-slate-500">{{ $getHeaderLabel('aw', 'Support Needed') }}</span>
+                                <span id="detail-col-aw" class="font-medium text-slate-800">-</span>
                             </div>
 
-                            <div>
-                                <label for="update-status" class="mb-1 block font-medium text-slate-700">Update Status</label>
-                                <select
-                                    id="update-status"
-                                    disabled
-                                    class="w-full cursor-not-allowed rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs text-slate-500 focus:border-[#0d6efd] focus:outline-none"
-                                >
-                                    <option value="Open">Open</option>
-                                    <option value="Issue">Issue</option>
-                                    <option value="Confirmation">Confirmation</option>
-                                    <option value="Closed">Closed</option>
-                                </select>
-                            </div>
+                            {{-- Kolom Kanan: Update Task --}}
+                            <form id="update-task-form" class="space-y-3 text-xs">
+                                <div class="flex items-center justify-between gap-2">
+                                    <h4 class="font-semibold text-slate-800">Update Task</h4>
+                                    <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                                        Status update by SO
+                                    </span>
+                                </div>
 
-                            <div>
-                                <label for="history-detail-ax" class="mb-1 block font-medium text-slate-700">History Detail</label>
-                                <textarea
-                                    id="history-detail-ax"
-                                    rows="4"
-                                    readonly
-                                    placeholder="Belum ada history pada kolom AX..."
-                                    class="w-full cursor-default rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 focus:outline-none"
-                                ></textarea>
-                            </div>
+                                <div>
+                                    <label for="update-status" class="mb-1 block font-medium text-slate-700">Update Status</label>
+                                    <select
+                                        id="update-status"
+                                        disabled
+                                        class="w-full cursor-not-allowed rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs text-slate-500 focus:border-[#0d6efd] focus:outline-none"
+                                    >
+                                        <option value="Open">Open</option>
+                                        <option value="Issue">Issue</option>
+                                        <option value="Confirmation">Confirmation</option>
+                                        <option value="Closed">Closed</option>
+                                    </select>
+                                </div>
 
-                            <div>
-                                <label for="update-catatan" class="mb-1 block font-medium text-slate-700">Catatan / Kendala</label>
-                                <textarea
-                                    id="update-catatan"
-                                    rows="3"
-                                    placeholder="Tuliskan catatan atau kendala task..."
-                                    class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0d6efd] focus:outline-none"
-                                ></textarea>
-                            </div>
+                                <div>
+                                    <label for="history-detail-ax" class="mb-1 block font-medium text-slate-700">History Detail</label>
+                                    <textarea
+                                        id="history-detail-ax"
+                                        rows="4"
+                                        readonly
+                                        placeholder="Belum ada history pada task ini"
+                                        class="w-full cursor-default rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 focus:outline-none"
+                                    ></textarea>
+                                </div>
 
-                            <div class="flex items-center gap-2">
-                                <button
-                                    type="submit"
-                                    class="rounded bg-[#0d6efd] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
-                                >
-                                    Simpan Perubahan
-                                </button>
-                                <span id="update-feedback" class="text-[11px] font-medium text-emerald-600"></span>
-                            </div>
-                        </form>
-                    </div>
+                                <div>
+                                    <label for="update-catatan" class="mb-1 block font-medium text-slate-700">Catatan / Kendala</label>
+                                    <textarea
+                                        id="update-catatan"
+                                        rows="3"
+                                        placeholder="Tuliskan catatan atau kendala task..."
+                                        class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0d6efd] focus:outline-none"
+                                    ></textarea>
+                                </div>
+
+                                <div class="flex items-center gap-2">
+                                    <button
+                                        type="submit"
+                                        class="rounded bg-[#0d6efd] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+                                    >
+                                        Simpan Perubahan
+                                    </button>
+                                    <span id="update-feedback" class="text-[11px] font-medium text-emerald-600"></span>
+                                </div>
+                            </form>
+                        </div>
+                    @endif
                 </section>
             </main>
+        </div>
+    </div>
+
+    {{-- Modal Notifikasi Berhasil / Gagal / Partial Update --}}
+    <div
+        id="update-notif-modal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="notif-modal-title"
+    >
+        <div class="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                <div class="flex items-center gap-3">
+                    <div id="notif-modal-icon" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h4 id="notif-modal-title" class="text-sm font-bold text-slate-900">Berhasil</h4>
+                        <p id="notif-modal-subtitle" class="text-[11px] text-slate-500">Status penyimpanan data task</p>
+                    </div>
+                </div>
+                <button
+                    id="notif-modal-close-x"
+                    type="button"
+                    class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                    aria-label="Tutup modal"
+                >
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-3 px-5 py-4 text-xs text-slate-700">
+                <p id="notif-modal-message" class="leading-relaxed"></p>
+
+                <div id="notif-failed-box" class="hidden rounded-lg border border-red-200 bg-red-50/80 p-3">
+                    <div class="mb-1.5 font-semibold text-red-700">Column / data yang gagal terupdate:</div>
+                    <ul id="notif-failed-list" class="list-disc space-y-1 pl-4 text-red-700"></ul>
+                </div>
+
+                <div id="notif-success-box" class="hidden rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+                    <div class="mb-1 font-semibold text-emerald-800">Column / data yang berhasil terupdate:</div>
+                    <div id="notif-success-tags" class="flex flex-wrap gap-1.5"></div>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
+                <button
+                    id="notif-modal-ok"
+                    type="button"
+                    class="rounded-md bg-[#0d6efd] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+                >
+                    OK
+                </button>
+            </div>
         </div>
     </div>
 
@@ -412,6 +719,12 @@
 
         const rawTasks = {{ Illuminate\Support\Js::from($tasks ?? []) }};
         const totalExternalCount = {{ (int) ($total_count ?? 0) }};
+        const isSoArea = {{ Illuminate\Support\Js::from($isSoArea) }};
+        const soAreaCols = {{ Illuminate\Support\Js::from($soAreaCols) }};
+        const soAreaEditableCols = {{ Illuminate\Support\Js::from($soAreaEditableCols) }};
+        const soAreaSelectKeys = {{ Illuminate\Support\Js::from(array_keys($soAreaSelectOptions)) }};
+        const columnLabelsMap = {{ Illuminate\Support\Js::from($allLabelMap) }};
+
         let tasks = Array.isArray(rawTasks) ? [...rawTasks] : [];
 
         const perPage = 10;
@@ -428,6 +741,140 @@
         const tbody = document.getElementById('inbox-tbody');
         const infoEl = document.getElementById('inbox-info');
         const paginationEl = document.getElementById('inbox-pagination');
+
+        // --- Helper Modal Notifikasi ---
+        const notifModal = document.getElementById('update-notif-modal');
+        const notifIcon = document.getElementById('notif-modal-icon');
+        const notifTitle = document.getElementById('notif-modal-title');
+        const notifSubtitle = document.getElementById('notif-modal-subtitle');
+        const notifMessage = document.getElementById('notif-modal-message');
+        const notifFailedBox = document.getElementById('notif-failed-box');
+        const notifFailedList = document.getElementById('notif-failed-list');
+        const notifSuccessBox = document.getElementById('notif-success-box');
+        const notifSuccessTags = document.getElementById('notif-success-tags');
+
+        function openUpdateModal({ variant = 'success', title, subtitle, message, failedItems = [], successItems = [] }) {
+            notifTitle.textContent = title || (variant === 'success' ? 'Berhasil' : 'Gagal Update');
+            notifSubtitle.textContent = subtitle || 'Informasi penyimpanan data ke Google Sheet';
+            notifMessage.textContent = message || '';
+
+            if (variant === 'success') {
+                notifIcon.className = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600';
+                notifIcon.innerHTML = `<svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>`;
+            } else if (variant === 'partial') {
+                notifIcon.className = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600';
+                notifIcon.innerHTML = `<svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" /></svg>`;
+            } else {
+                notifIcon.className = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600';
+                notifIcon.innerHTML = `<svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>`;
+            }
+
+            if (Array.isArray(failedItems) && failedItems.length > 0) {
+                notifFailedBox.classList.remove('hidden');
+                notifFailedList.innerHTML = failedItems
+                    .map((item) => `<li><span class="font-semibold">${escapeHtml(item.label)}</span>${item.reason ? ` — <span>${escapeHtml(item.reason)}</span>` : ''}</li>`)
+                    .join('');
+            } else {
+                notifFailedBox.classList.add('hidden');
+                notifFailedList.innerHTML = '';
+            }
+
+            if (Array.isArray(successItems) && successItems.length > 0) {
+                notifSuccessBox.classList.remove('hidden');
+                notifSuccessTags.innerHTML = successItems
+                    .map((lbl) => `<span class="rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">${escapeHtml(lbl)}</span>`)
+                    .join('');
+            } else {
+                notifSuccessBox.classList.add('hidden');
+                notifSuccessTags.innerHTML = '';
+            }
+
+            notifModal.classList.remove('hidden');
+            notifModal.classList.add('flex');
+        }
+
+        function closeUpdateModal() {
+            notifModal.classList.add('hidden');
+            notifModal.classList.remove('flex');
+        }
+
+        document.getElementById('notif-modal-close-x')?.addEventListener('click', closeUpdateModal);
+        document.getElementById('notif-modal-ok')?.addEventListener('click', closeUpdateModal);
+        notifModal?.addEventListener('click', (e) => {
+            if (e.target === notifModal) closeUpdateModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !notifModal.classList.contains('hidden')) {
+                closeUpdateModal();
+            }
+        });
+
+        function escapeHtml(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function getFieldDisplayName(key) {
+            const cleanKey = String(key ?? '').trim().toLowerCase();
+            if (cleanKey === 'status_av') {
+                return columnLabelsMap['status_av'] || columnLabelsMap['av'] || 'Status (AV)';
+            }
+            if (cleanKey === 'catatan') {
+                return columnLabelsMap['catatan'] || columnLabelsMap['ax'] || 'Catatan / Kendala (AX)';
+            }
+            const lbl = columnLabelsMap[cleanKey];
+            if (lbl && lbl.toLowerCase() !== cleanKey) {
+                return `${lbl} (${cleanKey.toUpperCase()})`;
+            }
+            return (lbl || cleanKey).toUpperCase();
+        }
+
+        function normalizeComparable(val) {
+            const s = String(val ?? '').trim();
+            return s === '-' ? '' : s;
+        }
+
+        function toDateInputValue(rawVal) {
+            const str = String(rawVal ?? '').trim();
+            if (!str || str === '-') return '';
+
+            if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+                return str;
+            }
+
+            const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+.*)?$/);
+            if (dmyMatch) {
+                const day = String(dmyMatch[1]).padStart(2, '0');
+                const month = String(dmyMatch[2]).padStart(2, '0');
+                const year = dmyMatch[3];
+                return `${year}-${month}-${day}`;
+            }
+
+            const parsed = new Date(str);
+            if (!isNaN(parsed.getTime())) {
+                const year = parsed.getFullYear();
+                const month = String(parsed.getMonth() + 1).padStart(2, '0');
+                const day = String(parsed.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+
+            return '';
+        }
+
+        function fromDateInputValue(isoDate) {
+            const str = String(isoDate ?? '').trim();
+            if (!str) return '';
+
+            const match = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (match) {
+                return `${match[2]}/${match[3]}/${match[1]}`;
+            }
+
+            return str;
+        }
 
         function getFilteredTasks() {
             return tasks.filter((row) => {
@@ -452,24 +899,93 @@
             });
         }
 
+        function populateSoAreaDetail(task, keepFeedback = false) {
+            if (!isSoArea) return;
+
+            soAreaCols.forEach((colKey) => {
+                const el = document.getElementById(`so-detail-${colKey}`);
+                if (el) {
+                    el.textContent = task?.[`col_${colKey}`] ?? '-';
+                }
+            });
+
+            soAreaEditableCols.forEach((editKey) => {
+                const input = document.getElementById(`so-edit-${editKey}`);
+                if (!input) return;
+
+                const val = String(task?.[`col_${editKey}`] ?? '').trim();
+                const cleanVal = (val !== '' && val !== '-') ? val : '';
+
+                if (editKey === 'au') {
+                    input.value = toDateInputValue(cleanVal);
+                } else if (soAreaSelectKeys.includes(editKey)) {
+                    const matchOpt = Array.from(input.options).find(
+                        (o) => o.value.toLowerCase() === cleanVal.toLowerCase()
+                    );
+                    input.value = matchOpt ? matchOpt.value : '';
+                } else {
+                    input.value = cleanVal;
+                }
+            });
+
+            const statusAvSelect = document.getElementById('so-update-status-av');
+            if (statusAvSelect && task?.status) {
+                const matchOpt = Array.from(statusAvSelect.options).find(
+                    (o) => o.value.toLowerCase() === String(task.status).toLowerCase()
+                );
+                statusAvSelect.value = matchOpt ? matchOpt.value : 'Open';
+            }
+
+            const historyAxEl = document.getElementById('so-history-detail-ax');
+            if (historyAxEl) {
+                const rawAx = String(task?.col_ax ?? '').trim();
+                historyAxEl.value = (rawAx !== '' && rawAx !== '-') ? rawAx : '';
+            }
+
+            const catatanAxInput = document.getElementById('so-update-catatan-ax');
+            if (catatanAxInput) {
+                catatanAxInput.value = '';
+            }
+
+            const badge = document.getElementById('so-selected-badge');
+            if (badge) {
+                badge.textContent = task ? `ID: ${task.id_task || task.col_b || '-'}` : 'Belum ada task dipilih';
+            }
+
+            if (!keepFeedback) {
+                const fb = document.getElementById('so-update-feedback');
+                if (fb) fb.textContent = '';
+            }
+        }
+
         function renderDetailTask(task) {
             selectedTask = task || null;
             selectedTaskId = task ? task.id_task : null;
-            document.getElementById('detail-id-task').textContent   = task?.id_task   || '-';
-            document.getElementById('detail-site-name').textContent = task?.site_name || '-';
-            document.getElementById('detail-mitra').textContent     = task?.mitra     || '-';
-            document.getElementById('detail-regional').textContent  = task?.regional  || '-';
-            document.getElementById('detail-sow-order').textContent = task?.sow_order || '-';
-            document.getElementById('detail-milestone').textContent = task?.milestone || '-';
-            document.getElementById('detail-col-b').textContent     = task?.col_b     || '-';
-            document.getElementById('detail-col-c').textContent     = task?.col_c     || '-';
-            document.getElementById('detail-col-k').textContent     = task?.col_k     || '-';
-            document.getElementById('detail-col-l').textContent     = task?.col_l     || '-';
-            document.getElementById('detail-col-m').textContent     = task?.col_m     || '-';
-            document.getElementById('detail-col-x').textContent     = task?.col_x     || '-';
-            document.getElementById('detail-col-z').textContent     = task?.col_z     || '-';
-            document.getElementById('detail-col-aw').textContent    = task?.col_aw    || '-';
 
+            if (isSoArea) {
+                populateSoAreaDetail(task, false);
+                return;
+            }
+
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val || '-';
+            };
+
+            setText('detail-id-task',   task?.id_task);
+            setText('detail-site-name', task?.site_name);
+            setText('detail-mitra',     task?.mitra);
+            setText('detail-regional',  task?.regional);
+            setText('detail-sow-order', task?.sow_order);
+            setText('detail-milestone', task?.milestone);
+            setText('detail-col-b',     task?.col_b);
+            setText('detail-col-c',     task?.col_c);
+            setText('detail-col-k',     task?.col_k);
+            setText('detail-col-l',     task?.col_l);
+            setText('detail-col-m',     task?.col_m);
+            setText('detail-col-x',     task?.col_x);
+            setText('detail-col-z',     task?.col_z);
+            setText('detail-col-aw',    task?.col_aw);
 
             const historyAxEl = document.getElementById('history-detail-ax');
             if (historyAxEl) {
@@ -488,7 +1004,9 @@
             if (catatanInput) {
                 catatanInput.value = task?.catatan ?? '';
             }
-            document.getElementById('update-feedback').textContent = '';
+
+            const feedbackEl = document.getElementById('update-feedback');
+            if (feedbackEl) feedbackEl.textContent = '';
         }
 
         function renderTable() {
@@ -507,18 +1025,18 @@
             tbody.innerHTML = slice.length
                 ? slice.map((r) => `
                     <tr class="hover:bg-slate-50/80 transition">
-                        <td class="px-3 py-2.5 whitespace-nowrap font-medium text-slate-800">${r.id_task ?? '-'}</td>
-                        <td class="px-3 py-2.5 whitespace-nowrap">${r.mitra ?? '-'}</td>
-                        <td class="px-3 py-2.5 text-center">${r.site_name || '-'}</td>
-                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${r.regional ?? '-'}</td>
-                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${r.sow_order ?? '-'}</td>
-                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${r.ttd ?? '-'}</td>
-                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${r.milestone ?? '-'}</td>
-                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${r.status ?? '-'}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap font-medium text-slate-800">${escapeHtml(r.id_task ?? '-')}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap">${escapeHtml(r.mitra ?? '-')}</td>
+                        <td class="px-3 py-2.5 text-center">${escapeHtml(r.site_name || '-')}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${escapeHtml(r.regional ?? '-')}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${escapeHtml(r.sow_order ?? '-')}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${escapeHtml(r.ttd ?? '-')}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${escapeHtml(r.milestone ?? '-')}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap text-center">${escapeHtml(r.status ?? '-')}</td>
                         <td class="px-3 py-2.5 whitespace-nowrap text-center">
                             <button
                                 type="button"
-                                data-task-id="${r.id_task ?? ''}"
+                                data-task-id="${escapeHtml(r.id_task ?? '')}"
                                 class="btn-detail rounded bg-[#0d6efd] px-3 py-1 text-xs font-medium text-white transition hover:bg-blue-600"
                             >
                                 Detail
@@ -595,6 +1113,310 @@
             window.location.href = '{{ route('inbox') }}?refresh=1';
         });
 
+        // Evaluasi field mana yang berhasil vs gagal diupdate berdasarkan payload & respons server
+        function evaluateFieldResults(sentFields, responseData) {
+            const failedMap = new Map(); // key -> { label, reason }
+            const successList = [];
+
+            // 1. Jika server mengirim failed_fields (array key atau map key=>reason)
+            if (responseData?.failed_fields) {
+                if (Array.isArray(responseData.failed_fields)) {
+                    responseData.failed_fields.forEach((k) => {
+                        const cleanK = String(k).trim().toLowerCase();
+                        failedMap.set(cleanK, {
+                            label: getFieldDisplayName(cleanK),
+                            reason: 'Tidak terupdate di sheet',
+                        });
+                    });
+                } else if (typeof responseData.failed_fields === 'object') {
+                    Object.entries(responseData.failed_fields).forEach(([k, reason]) => {
+                        const cleanK = String(k).trim().toLowerCase();
+                        failedMap.set(cleanK, {
+                            label: getFieldDisplayName(cleanK),
+                            reason: typeof reason === 'string' && reason.trim() ? reason.trim() : 'Gagal terupdate di sheet',
+                        });
+                    });
+                }
+            }
+
+            // 2. Jika server mengirim field_errors (map key=>pesan error)
+            if (responseData?.field_errors && typeof responseData.field_errors === 'object') {
+                Object.entries(responseData.field_errors).forEach(([k, reason]) => {
+                    const cleanK = String(k).trim().toLowerCase();
+                    failedMap.set(cleanK, {
+                        label: getFieldDisplayName(cleanK),
+                        reason: typeof reason === 'string' && reason.trim() ? reason.trim() : 'Gagal terupdate',
+                    });
+                });
+            }
+
+            const hasExplicitUpdatedFields = responseData?.updated_fields && typeof responseData.updated_fields === 'object';
+            const serverTask = responseData?.task && typeof responseData.task === 'object' ? responseData.task : null;
+
+            Object.entries(sentFields).forEach(([key, sentVal]) => {
+                const cleanKey = String(key).trim().toLowerCase();
+                const sentStr = normalizeComparable(sentVal);
+
+                // Lewati field kosong yang memang tidak diisi oleh user
+                if (sentStr === '') return;
+
+                if (failedMap.has(cleanKey)) {
+                    return;
+                }
+
+                // Jika server mengembalikan daftar updated_fields secara eksplisit, cek apakah key ada di sana
+                if (hasExplicitUpdatedFields && !Object.prototype.hasOwnProperty.call(responseData.updated_fields, cleanKey)) {
+                    failedMap.set(cleanKey, {
+                        label: getFieldDisplayName(cleanKey),
+                        reason: 'Tidak masuk dalam daftar kolom yang terupdate',
+                    });
+                    return;
+                }
+
+                // Jika server mengembalikan objek task terbaru, cek apakah nilainya sesuai
+                if (serverTask) {
+                    if (cleanKey === 'status_av') {
+                        const actualStatus = normalizeComparable(serverTask.status ?? serverTask.col_av);
+                        if (actualStatus && actualStatus.toLowerCase() !== sentStr.toLowerCase()) {
+                            failedMap.set(cleanKey, {
+                                label: getFieldDisplayName(cleanKey),
+                                reason: `Nilai di sheet tetap "${actualStatus}"`,
+                            });
+                            return;
+                        }
+                    } else if (cleanKey === 'catatan') {
+                        const actualAx = normalizeComparable(serverTask.col_ax);
+                        if (!actualAx || !actualAx.toLowerCase().includes(sentStr.toLowerCase())) {
+                            failedMap.set(cleanKey, {
+                                label: getFieldDisplayName(cleanKey),
+                                reason: 'Catatan belum tercatat pada kolom AX',
+                            });
+                            return;
+                        }
+                    } else {
+                        const colProp = `col_${cleanKey}`;
+                        if (Object.prototype.hasOwnProperty.call(serverTask, colProp)) {
+                            const actualVal = normalizeComparable(serverTask[colProp]);
+                            if (actualVal.toLowerCase() !== sentStr.toLowerCase()) {
+                                failedMap.set(cleanKey, {
+                                    label: getFieldDisplayName(cleanKey),
+                                    reason: actualVal ? `Nilai di sheet "${actualVal}"` : 'Nilai kosong di sheet',
+                                });
+                                return;
+                            }
+                        }
+                    }
+                }
+
+                successList.push(`${getFieldDisplayName(cleanKey)}: ${sentStr}`);
+            });
+
+            return {
+                failedItems: Array.from(failedMap.values()),
+                successItems: successList,
+            };
+        }
+
+        // Submit Form khusus SO & AREA
+        document.getElementById('so-area-update-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const feedback = document.getElementById('so-update-feedback');
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+
+            if (!selectedTask) {
+                if (feedback) {
+                    feedback.className = 'text-[11px] font-medium text-amber-600';
+                    feedback.textContent = 'Pilih salah satu task dengan klik tombol Detail terlebih dahulu.';
+                }
+                openUpdateModal({
+                    variant: 'error',
+                    title: 'Task Belum Dipilih',
+                    subtitle: 'Validasi Update Task',
+                    message: 'Pilih salah satu task dengan klik tombol Detail terlebih dahulu sebelum menyimpan perubahan.',
+                });
+                return;
+            }
+
+            const fieldsPayload = {};
+            soAreaEditableCols.forEach((editKey) => {
+                const input = document.getElementById(`so-edit-${editKey}`);
+                if (input) {
+                    const rawVal = input.value.trim();
+                    fieldsPayload[editKey] = editKey === 'au' ? fromDateInputValue(rawVal) : rawVal;
+                }
+            });
+
+            const statusAvVal = (document.getElementById('so-update-status-av')?.value ?? '').trim();
+            const catatanAxVal = (document.getElementById('so-update-catatan-ax')?.value ?? '').trim();
+
+            const allSentForCheck = {
+                ...fieldsPayload,
+                status_av: statusAvVal,
+                ...(catatanAxVal !== '' ? { catatan: catatanAxVal } : {}),
+            };
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Menyimpan...';
+            }
+            if (feedback) {
+                feedback.className = 'text-[11px] font-medium text-slate-500';
+                feedback.textContent = 'Menyimpan perubahan ke Google Sheet...';
+            }
+
+            try {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                const res = await fetch('{{ route('inbox.update-catatan') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({
+                        mode: 'so_area_update',
+                        col_b: selectedTask.col_b ?? '',
+                        col_bk: selectedTask.col_bk ?? '',
+                        fields: fieldsPayload,
+                        status_av: statusAvVal,
+                        catatan: catatanAxVal,
+                    }),
+                });
+
+                let data = {};
+                try {
+                    data = await res.json();
+                } catch (_) {
+                    data = {};
+                }
+
+                const { failedItems, successItems } = evaluateFieldResults(allSentForCheck, data);
+
+                if (!res.ok || !data.success || failedItems.length > 0) {
+                    const hasPartialSuccess = successItems.length > 0 && failedItems.length > 0;
+
+                    if (successItems.length > 0) {
+                        const updatedPatch = {};
+                        const applied = data.updated_fields && typeof data.updated_fields === 'object'
+                            ? data.updated_fields
+                            : fieldsPayload;
+
+                        Object.keys(applied).forEach((editKey) => {
+                            const isFailed = failedItems.some((f) => f.label.endsWith(`(${editKey.toUpperCase()})`));
+                            if (!isFailed) {
+                                updatedPatch[`col_${editKey}`] = applied[editKey] || '-';
+                            }
+                        });
+
+                        if (statusAvVal !== '' && !failedItems.some((f) => f.label.includes('(AV)'))) {
+                            updatedPatch.status = statusAvVal;
+                            updatedPatch.col_av = statusAvVal;
+                        }
+
+                        if (data.updated_ax && !failedItems.some((f) => f.label.includes('(AX)'))) {
+                            updatedPatch.col_ax = data.updated_ax;
+                        }
+
+                        tasks = tasks.map((item) =>
+                            String(item.col_b) === String(selectedTask.col_b)
+                                ? { ...item, ...updatedPatch }
+                                : item
+                        );
+                        selectedTask = { ...selectedTask, ...updatedPatch };
+                        populateSoAreaDetail(selectedTask, true);
+                        renderTable();
+                    }
+
+                    const errMsg = hasPartialSuccess
+                        ? (data.message || 'Sebagian kolom berhasil diupdate, namun ada column yang gagal terupdate.')
+                        : (data.message || 'Gagal menyimpan perubahan ke Google Sheet.');
+
+                    if (feedback) {
+                        feedback.className = hasPartialSuccess
+                            ? 'text-[11px] font-medium text-amber-600'
+                            : 'text-[11px] font-medium text-red-600';
+                        feedback.textContent = errMsg;
+                    }
+
+                    openUpdateModal({
+                        variant: hasPartialSuccess ? 'partial' : 'error',
+                        title: hasPartialSuccess ? 'Update Sebagian Gagal' : 'Gagal Update Data',
+                        subtitle: `Task ID: ${selectedTask.id_task || selectedTask.col_b || '-'}`,
+                        message: errMsg,
+                        failedItems,
+                        successItems,
+                    });
+                    return;
+                }
+
+                const updatedPatch = {};
+                const applied = data.updated_fields && typeof data.updated_fields === 'object'
+                    ? data.updated_fields
+                    : fieldsPayload;
+
+                Object.keys(applied).forEach((editKey) => {
+                    updatedPatch[`col_${editKey}`] = applied[editKey] || '-';
+                });
+
+                if (statusAvVal !== '') {
+                    updatedPatch.status = statusAvVal;
+                    updatedPatch.col_av = statusAvVal;
+                }
+
+                if (data.updated_ax) {
+                    updatedPatch.col_ax = data.updated_ax;
+                }
+
+                tasks = tasks.map((item) =>
+                    String(item.col_b) === String(selectedTask.col_b)
+                        ? { ...item, ...updatedPatch }
+                        : item
+                );
+
+                selectedTask = { ...selectedTask, ...updatedPatch };
+                populateSoAreaDetail(selectedTask, true);
+                renderTable();
+
+                const okMsg = data.message || 'Perubahan berhasil disimpan ke Google Sheet.';
+                if (feedback) {
+                    feedback.className = 'text-[11px] font-medium text-emerald-600';
+                    feedback.textContent = okMsg;
+                }
+
+                openUpdateModal({
+                    variant: 'success',
+                    title: 'Berhasil Diupdate',
+                    subtitle: `Task ID: ${selectedTask.id_task || selectedTask.col_b || '-'}`,
+                    message: okMsg,
+                    successItems,
+                });
+            } catch (err) {
+                const netMsg = 'Terjadi kesalahan koneksi saat menyimpan perubahan.';
+                if (feedback) {
+                    feedback.className = 'text-[11px] font-medium text-red-600';
+                    feedback.textContent = netMsg;
+                }
+                openUpdateModal({
+                    variant: 'error',
+                    title: 'Gagal Update Data',
+                    subtitle: `Task ID: ${selectedTask.id_task || selectedTask.col_b || '-'}`,
+                    message: netMsg,
+                    failedItems: Object.keys(allSentForCheck)
+                        .filter((k) => normalizeComparable(allSentForCheck[k]) !== '')
+                        .map((k) => ({
+                            label: getFieldDisplayName(k),
+                            reason: 'Tidak terkirim karena koneksi terputus / gagal',
+                        })),
+                });
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Simpan Perubahan';
+                }
+            }
+        });
+
+        // Submit Form Standar (selain SO & AREA)
         document.getElementById('update-task-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             const feedback = document.getElementById('update-feedback');
@@ -605,6 +1427,12 @@
                     feedback.className = 'text-[11px] font-medium text-amber-600';
                     feedback.textContent = 'Pilih salah satu task dengan klik tombol Detail terlebih dahulu.';
                 }
+                openUpdateModal({
+                    variant: 'error',
+                    title: 'Task Belum Dipilih',
+                    subtitle: 'Validasi Update Catatan',
+                    message: 'Pilih salah satu task dengan klik tombol Detail terlebih dahulu sebelum menyimpan catatan.',
+                });
                 return;
             }
 
@@ -614,6 +1442,12 @@
                     feedback.className = 'text-[11px] font-medium text-amber-600';
                     feedback.textContent = 'Isian Catatan / Kendala tidak boleh kosong.';
                 }
+                openUpdateModal({
+                    variant: 'error',
+                    title: 'Catatan Kosong',
+                    subtitle: 'Validasi Update Catatan',
+                    message: 'Isian Catatan / Kendala tidak boleh kosong.',
+                });
                 return;
             }
 
@@ -642,13 +1476,29 @@
                     }),
                 });
 
-                const data = await res.json();
+                let data = {};
+                try {
+                    data = await res.json();
+                } catch (_) {
+                    data = {};
+                }
 
                 if (!res.ok || !data.success) {
+                    const errMsg = data.message || 'Gagal menyimpan catatan ke Google Sheet.';
                     if (feedback) {
                         feedback.className = 'text-[11px] font-medium text-red-600';
-                        feedback.textContent = data.message || 'Gagal menyimpan catatan ke Google Sheet.';
+                        feedback.textContent = errMsg;
                     }
+                    openUpdateModal({
+                        variant: 'error',
+                        title: 'Gagal Update Catatan',
+                        subtitle: `Task ID: ${selectedTask.id_task || selectedTask.col_b || '-'}`,
+                        message: errMsg,
+                        failedItems: [{
+                            label: getFieldDisplayName('catatan'),
+                            reason: errMsg,
+                        }],
+                    });
                     return;
                 }
 
@@ -671,15 +1521,35 @@
 
                 renderTable();
 
+                const okMsg = data.message || 'Catatan berhasil disimpan ke Google Sheet.';
                 if (feedback) {
                     feedback.className = 'text-[11px] font-medium text-emerald-600';
-                    feedback.textContent = data.message || 'Catatan berhasil disimpan ke Google Sheet.';
+                    feedback.textContent = okMsg;
                 }
+
+                openUpdateModal({
+                    variant: 'success',
+                    title: 'Berhasil Diupdate',
+                    subtitle: `Task ID: ${selectedTask.id_task || selectedTask.col_b || '-'}`,
+                    message: okMsg,
+                    successItems: [`${getFieldDisplayName('catatan')}: ${newCatatan}`],
+                });
             } catch (err) {
+                const netMsg = 'Terjadi kesalahan koneksi saat menyimpan perubahan.';
                 if (feedback) {
                     feedback.className = 'text-[11px] font-medium text-red-600';
-                    feedback.textContent = 'Gagal terhubung ke server.';
+                    feedback.textContent = netMsg;
                 }
+                openUpdateModal({
+                    variant: 'error',
+                    title: 'Gagal Update Catatan',
+                    subtitle: `Task ID: ${selectedTask.id_task || selectedTask.col_b || '-'}`,
+                    message: netMsg,
+                    failedItems: [{
+                        label: getFieldDisplayName('catatan'),
+                        reason: 'Tidak terkirim karena kesalahan koneksi',
+                    }],
+                });
             } finally {
                 if (submitBtn) {
                     submitBtn.disabled = false;
